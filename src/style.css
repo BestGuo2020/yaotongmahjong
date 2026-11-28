@@ -3405,6 +3405,18 @@ button { font: inherit; }
   .lobby-actions { box-sizing: border-box; }
 }
 
+/* 大厅内容整体居中，高于可用空间时从顶部自然展开并滚动。 */
+.lobby:not(.room-focused) {
+  display: block;
+  overflow-y: auto;
+}
+.lobby-layout:not(.room-focused) {
+  height: auto;
+  min-height: 100%;
+  align-content: center;
+  align-content: safe center;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lobby-actions,
   .theme-showcase,
@@ -4384,7 +4396,7 @@ button { font: inherit; }
   :root[data-bilitoy-capsule] .game-app.is-lobby .lobby {
     padding-top: calc(var(--safe-top) + var(--topbar-height) + var(--bilitoy-header-drop) + 12px);
   }
-  :root[data-bilitoy-capsule] .lobby-layout {
+  :root[data-bilitoy-capsule] .lobby-layout.room-focused {
     height: calc(100cqh - var(--safe-top) - var(--safe-bottom) - var(--topbar-height) - var(--bilitoy-header-drop) - 26px);
   }
 }
