@@ -1,8 +1,8 @@
 :root {
-  --safe-top: env(safe-area-inset-top, 0px);
-  --safe-right: env(safe-area-inset-right, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
-  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-top: max(env(safe-area-inset-top, 0px), var(--bilitoy-safe-top, 0px));
+  --safe-right: max(env(safe-area-inset-right, 0px), var(--bilitoy-safe-right, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--bilitoy-safe-bottom, 0px));
+  --safe-left: max(env(safe-area-inset-left, 0px), var(--bilitoy-safe-left, 0px));
   font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
   color: #f8f3df;
   background: #08110e;
@@ -2438,7 +2438,7 @@ button { font: inherit; }
        (orientation: landscape) and (max-width: 1024px) and (max-height: 460px) {
   .game-app {
     /* 部分华为浏览器横屏全屏后仍残留 portrait safe-area-top；横屏切口只使用左右 inset。 */
-    --safe-top: 0px;
+    --safe-top: var(--bilitoy-safe-top, 0px);
     --topbar-height: 44px;
     --seat-card-width: clamp(88px, 10cqw, 96px);
     --seat-card-height: clamp(94px, 21cqh, 110px);
@@ -4282,4 +4282,67 @@ button { font: inherit; }
 /* 手机矮横屏的座位卡不显示昵称占位；点头像弹出完整昵称，桌面仍保留两行昵称。 */
 @container game (max-height: 460px) {
   .game-app .yaotong-table .player-name { display: none; }
+}
+
+/* Toy 的原生胶囊不包含在 SDK safeArea 中。横屏只收窄顶栏，给牌桌保留高度。 */
+:root[data-bilitoy-capsule] {
+  --bilitoy-capsule-height: 56px;
+  --bilitoy-header-right: 128px;
+  --bilitoy-header-drop: 0px;
+}
+
+:root[data-bilitoy-capsule] .top-bar {
+  top: calc(var(--safe-top) + var(--bilitoy-header-drop));
+}
+:root[data-bilitoy-capsule] .top-bar .round-info {
+  position: static;
+  order: 1;
+  min-width: 0;
+  margin-inline: 4px;
+  transform: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root[data-bilitoy-capsule] .top-bar nav {
+  position: relative;
+  order: 2;
+  flex: none;
+  margin-inline-end: var(--bilitoy-header-right);
+}
+:root[data-bilitoy-capsule] .top-bar :is(.theme-picker, .audio-picker) { position: static; }
+:root[data-bilitoy-capsule] .top-bar :is(.theme-menu, .audio-menu) {
+  max-width: calc(100vw - var(--safe-left) - var(--safe-right) - var(--bilitoy-header-right) - 24px);
+  max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - var(--topbar-height) - var(--bilitoy-header-drop) - 12px);
+  overflow-y: auto;
+}
+
+/* 贴右的面板和可能顶满视口的弹窗，把关闭按钮留在胶囊下方。 */
+:root[data-bilitoy-capsule] :is(.rules-panel, .rules-source-dialog, .yaotong-control-dialog, .replay-ledger-dialog) {
+  --panel-safe-top: calc(var(--safe-top) + var(--bilitoy-capsule-height));
+  top: var(--panel-safe-top);
+  max-height: calc(100dvh - var(--panel-safe-top) - var(--safe-bottom));
+}
+:root[data-bilitoy-capsule] :is(.rules-source-dialog, .yaotong-control-dialog, .replay-ledger-dialog) {
+  max-height: calc(100dvh - var(--panel-safe-top) - var(--safe-bottom) - 24px);
+}
+:root[data-bilitoy-capsule] .lobby-dialog-backdrop {
+  --dialog-safe-top: calc(var(--safe-top) + var(--bilitoy-capsule-height));
+  padding: var(--dialog-safe-top) max(12px, var(--safe-right)) max(12px, var(--safe-bottom)) max(12px, var(--safe-left));
+}
+:root[data-bilitoy-capsule] .lobby-dialog {
+  max-height: min(620px, calc(100dvh - var(--dialog-safe-top) - max(12px, var(--safe-bottom))));
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  :root[data-bilitoy-capsule] {
+    --bilitoy-header-right: 0px;
+    --bilitoy-header-drop: var(--bilitoy-capsule-height);
+  }
+  :root[data-bilitoy-capsule] .game-app.is-lobby .lobby {
+    padding-top: calc(var(--safe-top) + var(--topbar-height) + var(--bilitoy-header-drop) + 12px);
+  }
+  :root[data-bilitoy-capsule] .lobby-layout {
+    height: calc(100cqh - var(--safe-top) - var(--safe-bottom) - var(--topbar-height) - var(--bilitoy-header-drop) - 26px);
+  }
 }

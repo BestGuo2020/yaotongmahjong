@@ -257,7 +257,8 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKeydown); compac
 .replay-viewer {
   z-index: 200;
   --replay-log-width: 272px;
-  --replay-header-height: calc(64px + var(--safe-top));
+  --replay-header-inset: calc(var(--safe-top) + var(--bilitoy-header-drop, 0px));
+  --replay-header-height: calc(64px + var(--replay-header-inset));
   --replay-controls-height: calc(64px + var(--safe-bottom));
   --replay-hand-height: 94px;
   --replay-side-space: 0px;
@@ -275,7 +276,7 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKeydown); compac
   justify-content: space-between;
   gap: 10px;
   height: var(--replay-header-height);
-  padding: calc(6px + var(--safe-top)) calc(16px + var(--safe-right)) 6px calc(16px + var(--safe-left));
+  padding: calc(6px + var(--replay-header-inset)) calc(16px + var(--safe-right) + var(--bilitoy-header-right, 0px)) 6px calc(16px + var(--safe-left));
   border-bottom: 1px solid color-mix(in srgb, var(--theme-border) 24%, transparent);
   background: color-mix(in srgb, var(--theme-panel) 95%, transparent);
 }
@@ -373,8 +374,8 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKeydown); compac
   pointer-events: none;
 }
 @media (max-width: 1000px), (max-height: 600px) {
-  .replay-viewer { --replay-header-height: calc(52px + var(--safe-top)); --replay-controls-height: calc(56px + var(--safe-bottom)); --replay-hand-height: 70px; }
-  .replay-topbar { gap: 10px; padding-inline: calc(12px + var(--safe-left)) calc(12px + var(--safe-right)); }
+  .replay-viewer { --replay-header-height: calc(52px + var(--replay-header-inset)); --replay-controls-height: calc(56px + var(--safe-bottom)); --replay-hand-height: 70px; }
+  .replay-topbar { gap: 10px; padding-inline: calc(12px + var(--safe-left)) calc(12px + var(--safe-right) + var(--bilitoy-header-right, 0px)); }
   .replay-back { display: grid; place-items: center; width: 40px; min-height: 40px; padding: 0; }
   .replay-back-full, .replay-game-name { display: none; }
   .replay-back-short { display: block; }
@@ -387,7 +388,7 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKeydown); compac
   .replay-viewer .replay-user .player-info strong { max-width: 70px; font-size: 12px; }
 }
 @media (max-width: 600px) {
-  .replay-viewer { --replay-header-height: calc(64px + var(--safe-top)); --replay-controls-height: calc(112px + var(--safe-bottom)); --replay-hand-height: 96px; }
+  .replay-viewer { --replay-header-height: calc(64px + var(--replay-header-inset)); --replay-controls-height: calc(112px + var(--safe-bottom)); --replay-hand-height: 96px; }
   .replay-title-rank, .replay-title-suffix { display: none; }
   .replay-view-mode { gap: 4px; }
   .replay-view-toggle { padding-inline: 8px; font-size: 11px; }

@@ -1,6 +1,8 @@
 import { createApp } from 'vue'
+import { setupBiliToySafeArea } from './platform/bilitoy'
 import { createStartupScreen } from './startup/startupScreen'
 
+setupBiliToySafeArea()
 const startupScreen = createStartupScreen()
 
 void import('./App.vue').then(({ default: App }) => {
