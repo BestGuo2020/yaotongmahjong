@@ -10,6 +10,8 @@ type SafeArea = Record<typeof safeAreaEdges[number], number>
 
 interface ToyContainerState {
   safeArea: SafeArea
+  deviceType: 'phone' | 'tablet' | 'desktop' | 'unknown'
+  immersive: boolean
 }
 
 interface ToySdk {
@@ -27,19 +29,22 @@ export function setupBiliToySafeArea() {
   const root = document.documentElement
   // 老客户端仍可能显示胶囊，但没有容器 SDK。
   if (/BiliApp|BiliHarmony/i.test(navigator.userAgent)) {
+    root.dataset.bilitoyMobile = ''
     root.dataset.bilitoyCapsule = ''
   }
 
   async function connect() {
     const sdk = toySdk()
     let receivedUpdate = false
-    const apply = ({ safeArea }: ToyContainerState) => {
+    const apply = ({ safeArea, deviceType, immersive }: ToyContainerState) => {
       if (!safeArea) return
-      root.dataset.bilitoyCapsule = ''
       for (const edge of safeAreaEdges) {
         const inset = safeArea[edge]
         root.style.setProperty(`--bilitoy-safe-${edge}`, `${Number.isFinite(inset) ? Math.max(0, inset) : 0}px`)
       }
+      const mobile = deviceType !== 'desktop'
+      root.toggleAttribute('data-bilitoy-mobile', mobile)
+      root.toggleAttribute('data-bilitoy-capsule', mobile && immersive !== false)
     }
 
     try {

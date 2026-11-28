@@ -4284,38 +4284,50 @@ button { font: inherit; }
   .game-app .yaotong-table .player-name { display: none; }
 }
 
-/* Toy 的原生胶囊不包含在 SDK safeArea 中。横屏只收窄顶栏，给牌桌保留高度。 */
+/* 原生胶囊只影响可能伸到右上角的界面，牌桌继续占满视口。 */
 :root[data-bilitoy-capsule] {
   --bilitoy-capsule-height: 56px;
   --bilitoy-header-right: 128px;
   --bilitoy-header-drop: 0px;
 }
 
-:root[data-bilitoy-capsule] .top-bar {
-  top: calc(var(--safe-top) + var(--bilitoy-header-drop));
+/* BiliToy 手机版将工具放在安全区左上侧，与右上角的原生工具分开。 */
+:root[data-bilitoy-mobile] .top-bar {
+  top: calc(var(--safe-top) + var(--bilitoy-header-drop, 0px));
+  justify-content: flex-start;
+  gap: clamp(5px, 1.2cqw, 12px);
 }
-:root[data-bilitoy-capsule] .top-bar .round-info {
-  position: static;
+:root[data-bilitoy-mobile] .top-bar .table-meta { order: 1; }
+:root[data-bilitoy-mobile] .top-bar .base-score-badge {
   order: 1;
+  margin-inline: 0;
+  white-space: nowrap;
+}
+:root[data-bilitoy-mobile] .top-bar .round-info {
+  position: static;
+  order: 2;
   min-width: 0;
-  margin-inline: 4px;
+  margin: 0;
   transform: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-:root[data-bilitoy-capsule] .top-bar nav {
+:root[data-bilitoy-mobile] .top-bar nav {
   position: relative;
-  order: 2;
+  order: -1;
   flex: none;
-  margin-inline-end: var(--bilitoy-header-right);
+  margin: 0;
 }
-:root[data-bilitoy-capsule] .top-bar :is(.theme-picker, .audio-picker) { position: static; }
-:root[data-bilitoy-capsule] .top-bar :is(.theme-menu, .audio-menu) {
-  max-width: calc(100vw - var(--safe-left) - var(--safe-right) - var(--bilitoy-header-right) - 24px);
-  max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - var(--topbar-height) - var(--bilitoy-header-drop) - 12px);
+:root[data-bilitoy-mobile] .top-bar :is(.theme-picker, .audio-picker) { position: static; }
+:root[data-bilitoy-mobile] .top-bar :is(.theme-menu, .audio-menu) {
+  right: auto;
+  left: 0;
+  max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 24px);
+  max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - var(--topbar-height) - var(--bilitoy-header-drop, 0px) - 12px);
   overflow-y: auto;
 }
+:root[data-bilitoy-mobile] .top-bar :is(.theme-menu, .audio-menu)::before { display: none; }
 
 /* 贴右的面板和可能顶满视口的弹窗，把关闭按钮留在胶囊下方。 */
 :root[data-bilitoy-capsule] :is(.rules-panel, .rules-source-dialog, .yaotong-control-dialog, .replay-ledger-dialog) {
