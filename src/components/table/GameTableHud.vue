@@ -825,7 +825,7 @@ function onUserAvatarError() {
           <div v-if="rulesetId === 'yaotong' && userNicknameOpen"
             class="nickname-popover user-nickname-popover" :class="{ 'with-profile-action': profileAvailable }">
             <span role="status">{{ userDisplayName }}</span>
-            <slot name="profile-action"><BiliToyProfileButton v-if="profileAvailable && !online" /></slot>
+            <BiliToyProfileButton v-if="profileAvailable && !online" />
           </div>
         </Transition>
         <button v-if="bloodFlow" type="button" class="blood-flow-pile-badge win-count-bottom" :data-pile-seat="user.seat"

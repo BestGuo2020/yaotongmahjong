@@ -272,9 +272,7 @@ function toggleWakuDemoAuth() {
             @leave-match="$emit('leaveMatch')"
             @open-character="dialog = 'character'"
             @update:character-id="$emit('update:animeCharacterId', $event)"
-          >
-            <template #room-profile><slot name="room-profile" /></template>
-          </RoomPanel>
+          />
         </div>
 
         <div class="lobby-links">

@@ -156,7 +156,6 @@ function startPayload() {
     <button v-if="bilitoy" class="text-button" data-action-role="light" type="button"
       @click="$emit('share')">邀请好友</button>
     <p v-if="shareNotice" class="room-limit-note" role="status">{{ shareNotice }}</p>
-    <slot name="room-profile" />
     <div class="room-game-config"><b>{{ matchName }}</b><span>·</span><b>{{ ruleName }}</b></div>
     <p v-if="effectiveLlmEnabled" class="room-llm-note on">
       <img :src="robotIconUrl" alt="" aria-hidden="true">空位由大模型代打

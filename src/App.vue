@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, r
 import GameShellHeader from './components/shell/GameShellHeader.vue'
 import OrientationGate from './components/shell/OrientationGate.vue'
 import GameTableHud from './components/table/GameTableHud.vue'
+import LobbyDialog from './components/lobby/LobbyDialog.vue'
 import LobbyView from './components/lobby/LobbyView.vue'
 // 常用入口随大厅就绪，避免异步面板资源失败后按钮只更新状态却没有可见反馈。
 import RulesPanel from './components/RulesPanel.vue'
@@ -26,8 +27,8 @@ import { cancelLocalLlmAudioPlayback } from './game/core/presentation/llmAudioBu
 import type { GameMode } from './game/core/contracts/activeGamePort'
 import type { TileType } from './game/core/contracts/types'
 import { useWakuDemoAuth } from './game/online/session/useWakuDemoAuth'
-import { inviteRoomCode, isBiliToy, shareBiliToyRoom } from './platform/bilitoy'
-import BiliToyRoomProfileButton from './components/account/BiliToyRoomProfileButton.vue'
+import { inviteRoomCode, isBiliToy, requestBiliToyPlayerProfile, shareBiliToyRoom, type BiliToyPlayerProfile } from './platform/bilitoy'
+import { biliToyProfileError } from './platform/bilitoyProfile'
 import { useRoomAvailability } from './game/online/session/useRoomAvailability'
 import { useRemoteContinueCountdown } from './game/online/presentation/useRemoteContinueCountdown'
 import type { TableThemeName } from './components/table/three/tableTheme'
@@ -104,6 +105,10 @@ const animeCharacterId = ref<CharacterId>(readAnimeCharacterPreference())
 const localSource = useYaotongGame()
 const initialInvite = isBiliToy ? inviteRoomCode(window.location.search) : ''
 const gameMode = ref<GameMode>(initialInvite ? 'remote' : 'local')
+const biliToyRoomProfile = shallowRef<BiliToyPlayerProfile>()
+const biliToyRoomIntent = shallowRef<() => Promise<void>>()
+const biliToyConsentPending = ref(false)
+const biliToyConsentError = ref('')
 const online = useYaotongRemoteGame({
   playSound: playEffect,
   playSoundAndWait: playEffectAndWait,
@@ -115,6 +120,7 @@ const online = useYaotongRemoteGame({
   },
   stopLlmAudio: cancelLocalLlmAudioPlayback,
   getCharacterId: () => animeCharacterId.value,
+  getBiliToyRoomProfile: () => biliToyRoomProfile.value,
   createPort: false,
   onInteraction(event) {
     if (gameMode.value !== 'remote' || replayView.value) return
@@ -126,23 +132,13 @@ const online = useYaotongRemoteGame({
     }
   },
 })
-const roomProfileControl = computed(() => {
-  const profiles = online.bilitoyProfiles.value
-  const roomId = online.roomId.value
-  if (gameMode.value !== 'remote' || !profiles || !roomId) return undefined
-  return {
-    roomId,
-    shared: Boolean(profiles[online.mySeat.value]),
-    enabled: online.canSetBiliToyProfile.value,
-    syncing: online.bilitoyProfilePending.value !== null,
-    error: online.bilitoyProfileError.value,
-    setProfile: online.setBiliToyProfile,
-  }
+watch(online.roomId, (roomId) => {
+  if (!roomId) biliToyRoomProfile.value = undefined
 })
 const tableProfiles = computed(() => {
   const profiles = online.bilitoyProfiles.value
   const seat = online.mySeat.value
-  if (!roomProfileControl.value || !profiles || seat < 0) return undefined
+  if (gameMode.value !== 'remote' || !profiles || seat < 0) return undefined
   return profiles.map((_, localSeat) => profiles[(seat + localSeat) % profiles.length] ?? null)
 })
 watch([gameMode, replayOpen, replayView], ([mode, replayList, replayMatch]) => {
@@ -189,7 +185,8 @@ const replay = useReplayRecorder({ meta: () => ({
   rulesetId: 'yaotong', rulesetName: '幺筒麻将', themeName: tableThemeName.value,
   humanSeat: 0, yaotongMode: yaotongGame.local.mode.value,
 }) })
-const { roomMeta } = useRoomAvailability(gameMode, online.roomId, 'yaotong')
+const roomAvailabilityMode = computed(() => isBiliToy && !biliToyRoomProfile.value ? 'local' : gameMode.value)
+const { roomMeta } = useRoomAvailability(roomAvailabilityMode, online.roomId, 'yaotong')
 const wakuAuth = useWakuDemoAuth(!isBiliToy)
 const pendingRemoteLogin = ref(false)
 const nicknameInput = ref('')
@@ -359,27 +356,62 @@ function selectAnimeCharacter(characterId: CharacterId) {
   if (gameMode.value === 'remote') void online.updateCharacter(animeCharacterId.value)
 }
 
-async function createRemoteRoom(llmEnabled: boolean) {
-  await online.createRoom(
+function withRemoteConsent(enter: () => Promise<void>) {
+  if (!isBiliToy) {
+    void enter()
+    return
+  }
+  if (biliToyRoomIntent.value || biliToyConsentPending.value) return
+  biliToyConsentError.value = ''
+  biliToyRoomIntent.value = enter
+}
+
+async function confirmRemoteConsent() {
+  const enter = biliToyRoomIntent.value
+  if (!enter || biliToyConsentPending.value) return
+  biliToyConsentPending.value = true
+  biliToyConsentError.value = ''
+  try {
+    const profile = await requestBiliToyPlayerProfile()
+    if (biliToyRoomIntent.value !== enter) return
+    biliToyRoomProfile.value = profile
+  } catch (error) {
+    if (biliToyRoomIntent.value === enter) biliToyConsentError.value = biliToyProfileError(error)
+    return
+  } finally {
+    biliToyConsentPending.value = false
+  }
+  biliToyRoomIntent.value = undefined
+  await enter()
+  if (!online.roomId.value) biliToyRoomProfile.value = undefined
+}
+
+function createRemoteRoom(llmEnabled: boolean) {
+  withRemoteConsent(() => online.createRoom(
     yaotongGame.length.value,
     nicknameInput.value.trim() || '玩家',
     animeCharacterId.value,
     yaotongGame.local.mode.value,
     llmEnabled,
-  )
+  ))
 }
 
-async function joinRemoteRoom() {
+function joinRemoteRoom() {
   const code = joinCode.value.trim().toUpperCase()
   if (code.length !== 6) return
-  await online.joinRoom(
-    code, nicknameInput.value.trim() || '玩家', animeCharacterId.value)
-  if (isBiliToy && online.roomId.value === code) joinCode.value = ''
+  withRemoteConsent(async () => {
+    await online.joinRoom(code, nicknameInput.value.trim() || '玩家', animeCharacterId.value)
+    if (isBiliToy && online.roomId.value === code) joinCode.value = ''
+  })
 }
 
-async function resumeRemoteSession() {
-  gameMode.value = 'remote'
-  await online.restoreSession()
+function resumeRemoteSession() {
+  const resume = async () => {
+    gameMode.value = 'remote'
+    await online.restoreSession()
+  }
+  if (online.roomId.value && biliToyRoomProfile.value) void resume()
+  else withRemoteConsent(resume)
 }
 
 async function toggleReady() {
@@ -566,9 +598,6 @@ function changeTableTheme(theme: TableThemeName) {
             :show-actions="showActions" :show-auto-play="showAutoPlay"
             :send-quick-chat="interactionsEnabled ? sendQuickChat : undefined" @toggle-auto-play="toggleAutoPlay" />
         </template>
-        <template v-if="roomProfileControl" #profile-action>
-          <BiliToyRoomProfileButton v-bind="roomProfileControl" />
-        </template>
       </GameTableHud>
 
 
@@ -590,7 +619,7 @@ function changeTableTheme(theme: TableThemeName) {
         :room-time-limit="3600"
         :room-status="online.roomStatus.value"
         :room-seats="online.roomSeats.value"
-        :room-profiles="roomProfileControl ? online.bilitoyProfiles.value : undefined"
+        :room-profiles="online.bilitoyProfiles.value"
         :reserved-seats="online.reservedSeats.value"
         :llm-enabled="online.llmEnabled.value"
         :llm-available="online.llmAvailable.value"
@@ -625,11 +654,18 @@ function changeTableTheme(theme: TableThemeName) {
         @open-rules="rulesOpen = true"
         @waku-login="wakuAuth.login"
         @waku-logout="wakuAuth.logout"
-      >
-        <template v-if="roomProfileControl" #room-profile>
-          <BiliToyRoomProfileButton v-bind="roomProfileControl" />
-        </template>
-      </LobbyView>
+      />
+      <LobbyDialog v-if="biliToyRoomIntent" title="联机资料授权" :theme-name="tableThemeName"
+        @close="biliToyRoomIntent = undefined">
+        <p>联机时，游戏会从 B 站获取你的头像和昵称，经游戏服务器展示给当前房间的同桌。离开房间后停止展示。</p>
+        <p class="dialog-hint">取消授权后仍可游玩单机。</p>
+        <p v-if="biliToyConsentError" class="session-error" role="alert">{{ biliToyConsentError }}</p>
+        <div class="dialog-actions">
+          <button class="secondary" type="button" data-action-role="light" @click="biliToyRoomIntent = undefined">取消</button>
+          <button class="primary" type="button" data-action-role="primary" :disabled="biliToyConsentPending"
+            @click="confirmRemoteConsent">{{ biliToyConsentPending ? '正在获取 B 站资料…' : '同意并继续联机' }}</button>
+        </div>
+      </LobbyDialog>
       <SettlementOverlay
         v-model:result-visible="resultVisible"
         :result="result"
