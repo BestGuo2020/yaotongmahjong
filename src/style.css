@@ -140,6 +140,9 @@ button { font: inherit; }
   --game-cqh: 1cqh;
   --game-unit: min(var(--game-cqw), calc(var(--game-cqh) * 16 / 9));
   --topbar-height: 45px;
+  --lobby-max-width: 1160px;
+  --lobby-padding-left: max(14px, var(--safe-left));
+  --lobby-padding-right: max(14px, var(--safe-right));
   --seat-card-width: clamp(76px, calc(7 * var(--game-cqw)), 104px);
   --seat-card-height: auto;
   --hand-visual-width: clamp(32px, calc(4.25 * var(--game-cqw)), 58px);
@@ -3269,7 +3272,7 @@ button { font: inherit; }
 .lobby {
   display: block;
   box-sizing: border-box;
-  padding: calc(var(--safe-top) + var(--topbar-height) + 12px) max(14px, var(--safe-right)) max(14px, var(--safe-bottom)) max(14px, var(--safe-left));
+  padding: calc(var(--safe-top) + var(--topbar-height) + 12px) var(--lobby-padding-right) max(14px, var(--safe-bottom)) var(--lobby-padding-left);
   text-align: initial;
   transform: none;
   inset: 0;
@@ -3283,7 +3286,7 @@ button { font: inherit; }
   display: grid;
   align-content: start;
   gap: clamp(18px, 3cqh, 34px);
-  width: min(1160px, 100%);
+  width: min(var(--lobby-max-width), 100%);
   height: calc(100cqh - var(--safe-top) - var(--safe-bottom) - var(--topbar-height) - 26px);
   min-height: 0;
   margin: 0 auto;
@@ -3359,8 +3362,12 @@ button { font: inherit; }
 
 @media (hover: none) and (pointer: coarse) and (orientation: landscape),
        (orientation: landscape) and (max-width: 1024px) and (max-height: 460px) {
+  .game-app {
+    --lobby-padding-left: max(7px, var(--safe-left));
+    --lobby-padding-right: max(7px, var(--safe-right));
+  }
   .lobby,
-  .game-app.is-lobby .lobby { padding: calc(var(--safe-top) + var(--topbar-height) + 4px) max(7px, var(--safe-right)) max(6px, var(--safe-bottom)) max(7px, var(--safe-left)); }
+  .game-app.is-lobby .lobby { padding: calc(var(--safe-top) + var(--topbar-height) + 4px) var(--lobby-padding-right) max(6px, var(--safe-bottom)) var(--lobby-padding-left); }
   .lobby-layout {
     grid-template-columns: minmax(155px, .62fr) minmax(320px, 1.38fr);
     align-content: center;
@@ -4344,6 +4351,29 @@ button { font: inherit; }
 }
 :root[data-bilitoy-capsule] .lobby-dialog {
   max-height: min(620px, calc(100dvh - var(--dialog-safe-top) - max(12px, var(--safe-bottom))));
+}
+
+@media (orientation: landscape) {
+  /* 在 Toy 横屏中用满容器上沿，原生胶囊仍由单独的控件避让规则处理。 */
+  :root[data-bilitoy-mobile],
+  :root[data-bilitoy-mobile] .game-app {
+    --safe-top: 0px;
+  }
+  :root[data-bilitoy-mobile] .is-lobby .top-bar {
+    /* 与大厅居中的内容列共用边距，标题和工具按钮有同一条左基线。 */
+    --lobby-center-offset: max(0px, calc((100cqw - var(--lobby-padding-left) - var(--lobby-padding-right) - var(--lobby-max-width)) / 2));
+    padding-left: calc(var(--lobby-padding-left) - var(--safe-left) + var(--lobby-center-offset));
+  }
+  :root[data-bilitoy-mobile] .is-lobby .topbar-control::before,
+  :root[data-bilitoy-mobile] .is-lobby .topbar-control > svg {
+    translate: calc(0px - var(--topbar-control-inset, 3px)) 0;
+  }
+  :root[data-bilitoy-mobile] .lobby-brand { text-align: left; }
+  :root[data-bilitoy-mobile] .theme-showcase {
+    max-width: 100%;
+    margin-left: 0;
+    padding-inline: 0;
+  }
 }
 
 @media (max-width: 600px) and (orientation: portrait) {
