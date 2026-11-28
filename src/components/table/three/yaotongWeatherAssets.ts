@@ -1,6 +1,9 @@
 import * as THREE from 'three'
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js'
 import { displayImageSrc, loadDecodedImage, materializeImage } from '../../../game/core/presentation/imagePreload'
+import windMesh from './weather-meshes/mesh_wind.obj?raw'
+import stormMesh from './weather-meshes/fx_mesh_storm.obj?raw'
+import groundMesh from './weather-meshes/Fx_mesh_wenli.obj?raw'
 
 export const WEATHER_TEXTURE_FILES = {
   wind: 'wind_trail.png', ribbon: 'effect_trail_02.png', crescent: 'effect_flash_00.png',
@@ -10,6 +13,8 @@ export const WEATHER_TEXTURE_FILES = {
   coin: 'effect_jinbi.png', goldenTile: 'golden_majiangzi.png',
 } as const
 export const WEATHER_MESH_FILES = { ring: 'mesh_wind.obj', storm: 'fx_mesh_storm.obj', ground: 'Fx_mesh_wenli.obj' } as const
+// Toy 的静态文件发布白名单可能过滤 .obj，保留原始网格并随模块打包。
+const WEATHER_MESH_SOURCES = { ring: windMesh, storm: stormMesh, ground: groundMesh }
 export interface WeatherAssets {
   textures: Record<keyof typeof WEATHER_TEXTURE_FILES, THREE.Texture>
   meshes: Record<keyof typeof WEATHER_MESH_FILES, THREE.BufferGeometry>
@@ -56,11 +61,10 @@ export function preloadWeatherAssets(): Promise<WeatherAssets> {
         textures[name as keyof typeof textures] = texture
       }),
       ...Object.entries(WEATHER_MESH_FILES).map(async ([name, file]) => {
-        const response = await fetch(base + file, { cache: 'force-cache', signal: AbortSignal.timeout(15_000) })
-        if (!response.ok) throw new Error(`Weather mesh ${file}: ${response.status}`)
-        const geometry = parseWeatherMesh(await response.text())
+        const key = name as keyof typeof meshes
+        const geometry = parseWeatherMesh(WEATHER_MESH_SOURCES[key])
         geometry.name = file
-        meshes[name as keyof typeof meshes] = geometry
+        meshes[key] = geometry
       }),
     ]
     const results = await Promise.allSettled(tasks)

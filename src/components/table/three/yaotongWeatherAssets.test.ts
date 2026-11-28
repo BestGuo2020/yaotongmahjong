@@ -9,12 +9,15 @@ import { createHash } from 'node:crypto'
 describe('用户提供的原始风雨素材', () => {
   it('所用文件均已登记且字节未改动，OBJ保留纹理UV', () => {
     const root = 'public/effects/yaotong-weather/'
-    const manifest = JSON.parse(readFileSync(root + 'source.json', 'utf8')) as { files: Array<{ file: string; sha256: string }> }
+    const manifest = JSON.parse(readFileSync(root + 'source.json', 'utf8')) as {
+      files: Array<{ file: string; sha256: string; repositoryPath?: string }>
+    }
     const files = [...Object.values(WEATHER_TEXTURE_FILES), ...Object.values(WEATHER_MESH_FILES)]
     expect(manifest.files.map(item => item.file).sort()).toEqual([...files].sort())
     for (const file of files) {
-      const data = readFileSync(root + file)
-      expect(createHash('sha256').update(data).digest('hex')).toBe(manifest.files.find(item => item.file === file)!.sha256)
+      const entry = manifest.files.find(item => item.file === file)!
+      const data = readFileSync(entry.repositoryPath ?? root + file)
+      expect(createHash('sha256').update(data).digest('hex')).toBe(entry.sha256)
       if (file.endsWith('.png')) expect(data.subarray(1, 4).toString()).toBe('PNG')
       else {
         const mesh = parseWeatherMesh(data.toString())

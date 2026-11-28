@@ -12,7 +12,7 @@ const assets: WeatherAssets = {
     return [key, texture]
   })) as WeatherAssets['textures'],
   meshes: Object.fromEntries(Object.entries(WEATHER_MESH_FILES).map(([key, file]) =>
-    [key, parseWeatherMesh(readFileSync(`public/effects/yaotong-weather/${file}`, 'utf8'))],
+    [key, parseWeatherMesh(readFileSync(`src/components/table/three/weather-meshes/${file}`, 'utf8'))],
   )) as WeatherAssets['meshes'],
 }
 
