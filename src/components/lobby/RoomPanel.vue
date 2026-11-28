@@ -39,6 +39,8 @@ interface Props {
   allOccupiedReady: boolean
   matchStarting: boolean
   copied: boolean
+  bilitoy?: boolean
+  shareNotice?: string
   leaving: boolean
   closing: boolean
   matchName: string
@@ -61,6 +63,7 @@ const props = defineProps<Props>()
 const robotIconUrl = `${import.meta.env.BASE_URL}img/robot.svg`
 const emit = defineEmits<{
   copy: []
+  share: []
   toggleReady: []
   start: [payload: { llmSeats: Array<LlmSeatRequest> }]
   /** 房主改选空位模型（providerId 为空 = 取消预留，该座放开给真人）。 */
@@ -148,6 +151,9 @@ function startPayload() {
       <strong data-testid="room-code">{{ roomId }}</strong>
       <span class="room-code-copied" :class="{ visible: copied }" aria-live="polite">已复制</span>
     </div>
+    <button v-if="bilitoy" class="text-button" data-action-role="light" type="button"
+      @click="$emit('share')">邀请好友</button>
+    <p v-if="shareNotice" class="room-limit-note" role="status">{{ shareNotice }}</p>
     <div class="room-game-config"><b>{{ matchName }}</b><span>·</span><b>{{ ruleName }}</b></div>
     <p v-if="effectiveLlmEnabled" class="room-llm-note on">
       <img :src="robotIconUrl" alt="" aria-hidden="true">空位由大模型代打

@@ -1,4 +1,6 @@
 import { browserSessionToken, saveBrowserSession } from '../session/browserAuthSession'
+import { isBiliToy } from '../../../platform/bilitoy'
+import { bilitoyGuestToken, clearBiliToyGuestSession } from '../session/bilitoyGuestSession'
 
 // 远程 REST 基础设施：统一服务地址、JSON 编解码与错误模型。
 const PAGE_ORIGIN = typeof location !== 'undefined' ? location.origin : 'http://localhost'
@@ -24,11 +26,15 @@ export const AUTH_REQUIRED_EVENT = 'wakudemo-auth-required'
 export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers)
   if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
-  const token = browserSessionToken()
+  const roomRequest = /^\/api\/rooms(?:[/?]|$)/.test(path)
+  if (isBiliToy && !roomRequest) throw new RemoteApiError('BILITOY_ROOM_ONLY', 403)
+  const token = isBiliToy ? await bilitoyGuestToken(API_BASE).catch(() => {
+    throw new RemoteApiError('BILITOY_SESSION_UNAVAILABLE', 503)
+  }) : browserSessionToken()
   if (token) headers.set('Authorization', `Bearer ${token}`)
   const response = await fetch(`${API_BASE}${path}`, {
-    credentials: 'include',
     ...init,
+    credentials: isBiliToy ? 'omit' : (init?.credentials ?? 'include'),
     headers,
   })
   if (!response.ok) {
@@ -39,7 +45,9 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // 非 JSON 错误体，保留 HTTP 状态码。
     }
-    if (response.status === 401 && code === 'AUTH_REQUIRED' && browserSessionToken() === token) {
+    if (isBiliToy && response.status === 401 && code === 'AUTH_REQUIRED' && token) {
+      clearBiliToyGuestSession(token)
+    } else if (!isBiliToy && response.status === 401 && code === 'AUTH_REQUIRED' && browserSessionToken() === token) {
       saveBrowserSession(null)
       // 联机接口要求登录：通知应用层引导登录。
       window.dispatchEvent(new CustomEvent(AUTH_REQUIRED_EVENT))

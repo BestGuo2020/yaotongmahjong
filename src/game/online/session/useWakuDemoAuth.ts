@@ -39,10 +39,10 @@ async function consumeCallbackResult(): Promise<{ error: string; success: boolea
   return { error: '', success: result === 'success' }
 }
 
-export function useWakuDemoAuth() {
+export function useWakuDemoAuth(enabled = true) {
   const authenticated = ref(false)
   const account = ref<WakuDemoAccount | null>(null)
-  const loading = ref(true)
+  const loading = ref(enabled)
   const error = ref('')
 
   async function refresh() {
@@ -88,7 +88,7 @@ export function useWakuDemoAuth() {
     }
   }
 
-  onMounted(async () => {
+  if (enabled) onMounted(async () => {
     try {
       const callback = await consumeCallbackResult()
       error.value = callback.error

@@ -47,6 +47,8 @@ interface Props {
   wakuAccountName: string
   wakuAuthLoading: boolean
   wakuAuthError: string
+  bilitoy?: boolean
+  shareNotice?: string
 }
 
 const props = defineProps<Props>()
@@ -62,6 +64,7 @@ const emit = defineEmits<{
   joinRoom: []
   resumeSession: []
   copyRoom: []
+  shareRoom: []
   toggleReady: []
   startRemote: []
   reserveSeat: [payload: SeatLlmReservation]
@@ -76,7 +79,8 @@ const emit = defineEmits<{
 }>()
 
 type DialogName = 'create' | 'join' | 'match' | 'mode' | 'character' | null
-const dialog = ref<DialogName>(null)
+const dialog = ref<DialogName>(props.bilitoy && props.joinCode ? 'join' : null)
+const canUseRooms = computed(() => props.bilitoy || (props.wakuAuthenticated && Boolean(props.nicknameInput.trim())))
 const pickerReturn = ref<'create' | null>(null)
 const remoteLlmEnabled = ref(false)
 const canEnableLlm = computed(() => props.roomMeta?.llmAvailable === true)
@@ -158,7 +162,7 @@ function toggleWakuDemoAuth() {
       />
 
       <section class="lobby-actions" aria-label="对局操作">
-        <div class="lobby-account-slot">
+        <div v-if="!bilitoy" class="lobby-account-slot">
           <div class="waku-account" :class="{ authenticated: wakuAuthenticated }">
             <div>
               <b>{{ wakuAuthenticated ? (wakuAccountName || 'WakuDemo 玩家') : 'WakuDemo 账号' }}</b>
@@ -201,7 +205,7 @@ function toggleWakuDemoAuth() {
         </template>
 
         <div v-else class="remote-lobby">
-          <label v-if="!roomId" class="remote-field">
+          <label v-if="!roomId && !bilitoy" class="remote-field">
             <span>昵称</span>
             <input :value="nicknameInput" maxlength="12" placeholder="输入昵称"
               data-testid="lobby-nickname"
@@ -213,17 +217,17 @@ function toggleWakuDemoAuth() {
           </p>
           <div v-if="!roomId" class="remote-entry-actions">
             <button class="remote-create" data-action-role="primary" data-testid="lobby-create"
-              :disabled="!wakuAuthenticated || !nicknameInput.trim() || sessionStatus === 'creating'"
+              :disabled="!canUseRooms || sessionStatus === 'creating'"
               @click="openCreate">
               {{ sessionStatus === 'creating' ? '创建中…' : '创建房间' }}
             </button>
             <button class="remote-join-btn" data-action-role="primary" data-testid="lobby-join"
-              :disabled="!wakuAuthenticated || !nicknameInput.trim() || sessionStatus === 'joining'"
+              :disabled="!canUseRooms || sessionStatus === 'joining'"
               @click="dialog = 'join'">
               {{ sessionStatus === 'joining' ? '加入中…' : '加入房间' }}
             </button>
           </div>
-          <p v-if="!wakuAuthenticated" class="room-meta-note">
+          <p v-if="!bilitoy && !wakuAuthenticated" class="room-meta-note">
             联机对战需要先登录 WakuDemo 账号。
           </p>
           <p v-if="sessionError" class="session-error" role="alert">{{ sessionError }}</p>
@@ -245,6 +249,8 @@ function toggleWakuDemoAuth() {
             :all-occupied-ready="allOccupiedReady"
             :match-starting="matchStarting"
             :copied="copied"
+            :bilitoy="bilitoy"
+            :share-notice="shareNotice"
             :leaving="leaving"
             :closing="closing"
             :match-name="matchOption.name"
@@ -252,6 +258,7 @@ function toggleWakuDemoAuth() {
             :table-theme-name="tableThemeName"
             :character-id="animeCharacterId"
             @copy="$emit('copyRoom')"
+            @share="$emit('shareRoom')"
             @toggle-ready="$emit('toggleReady')"
             @start="$emit('startRemote')"
             @reserve-seat="$emit('reserveSeat', $event)"
@@ -265,7 +272,7 @@ function toggleWakuDemoAuth() {
         </div>
 
         <div class="lobby-links">
-          <button class="text-button" data-action-role="light"
+          <button v-if="!bilitoy" class="text-button" data-action-role="light"
             @click="$emit('openStats')">我的战绩 →</button>
           <button class="text-button" data-action-role="light" data-testid="open-replay"
             @click="$emit('openReplay')">对局回放 →</button>
@@ -284,7 +291,7 @@ function toggleWakuDemoAuth() {
           rule-label="模式" :rule-name="modeOption.name" :rule-description="modeOption.summary"
           @select-match="openPicker('match', true)" @select-rule="openPicker('mode', true)"
         />
-        <label class="remote-llm-create-option" :class="{ disabled: !canEnableLlm }">
+        <label v-if="!bilitoy" class="remote-llm-create-option" :class="{ disabled: !canEnableLlm }">
           <input v-model="remoteLlmEnabled" type="checkbox" :disabled="!canEnableLlm" data-testid="remote-llm-enabled">
           <span>
             <b>空位使用服务器大模型</b>
@@ -296,7 +303,7 @@ function toggleWakuDemoAuth() {
           <button class="secondary" type="button" data-action-role="light" @click="dialog = null">取消</button>
           <button class="primary" type="button" data-action-role="primary"
             data-testid="lobby-create-confirm"
-            :disabled="!wakuAuthenticated || !nicknameInput.trim() || sessionStatus === 'creating'"
+            :disabled="!canUseRooms || sessionStatus === 'creating'"
             @click="confirmCreate">确认创建</button>
         </div>
       </template>
@@ -314,7 +321,7 @@ function toggleWakuDemoAuth() {
           <button class="secondary" type="button" data-action-role="light" @click="dialog = null">取消</button>
           <button class="primary" type="button" data-action-role="primary"
             data-testid="lobby-join-confirm"
-            :disabled="!wakuAuthenticated || !joinCode.trim() || sessionStatus === 'joining'"
+            :disabled="!(bilitoy || wakuAuthenticated) || !joinCode.trim() || sessionStatus === 'joining'"
             @click="confirmJoin">确认加入</button>
         </div>
       </template>

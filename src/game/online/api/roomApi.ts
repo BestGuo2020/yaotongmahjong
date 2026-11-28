@@ -13,6 +13,7 @@ export interface RoomSeatState {
 export type YaotongRoomMode = 'easy' | 'hard'
 
 export interface RoomInfo {
+  joined?: JoinResult
   roomId: string
   mode: MatchType
   rulesetId?: RuleVariant
@@ -107,13 +108,13 @@ export interface RoomMeta {
 export function createRoom(mode: MatchType, capacity: number, playerId?: string,
   rulesetId: RuleVariant = 'lotus-classic', llmEnabled?: boolean,
   matchLength: 4 | 8 | 16 = 4,
-  yaotongMode: YaotongRoomMode = 'easy'): Promise<RoomInfo> {
+  yaotongMode: YaotongRoomMode = 'easy', characterId?: string): Promise<RoomInfo> {
   return request<RoomInfo>('/api/rooms', {
     method: 'POST',
     body: JSON.stringify({
       mode, capacity, playerId, rulesetId,
       ...(llmEnabled === true ? { llmEnabled: true } : {}),
-      ...(rulesetId === 'yaotong' ? { matchLength, yaotongMode } : {}),
+      ...(rulesetId === 'yaotong' ? { matchLength, yaotongMode, characterId } : {}),
     }),
   })
 }

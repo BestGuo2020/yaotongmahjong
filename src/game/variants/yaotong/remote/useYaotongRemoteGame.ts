@@ -28,6 +28,7 @@ import {
 } from '../../../online/session/remoteSessionStore'
 import { decodeServerMessage } from '../../../online/protocol/decoder'
 import { createRoomSocketTransport } from '../../../online/transport/roomSocket'
+import { isBiliToy } from '../../../../platform/bilitoy'
 import type { YaotongEmoteId } from '../emotes'
 import { useYaotongGame } from '../useYaotongGame'
 import { useYaotongPort } from '../useYaotongPort'
@@ -36,7 +37,7 @@ import {
   type YtInteraction, type YtSnapshot,
 } from './protocol'
 
-const remoteSessionStore = createRemoteSessionStore()
+const remoteSessionStore = createRemoteSessionStore(isBiliToy ? () => window.sessionStorage : undefined)
 const WS_BASE = API_BASE.replace(/^http/, 'ws')
 
 export type YaotongRemoteSessionStatus =
@@ -99,6 +100,9 @@ const ERROR_TEXT: Record<string, string> = {
   ROOM_CLOSED: '房间已关闭',
   MATCH_FINISHING: '上一场仍在收尾，请稍后再试',
   NOT_CREATOR: '只有房主可以开始对局',
+  BILITOY_SESSION_UNAVAILABLE: '暂时连不上联机服务，请稍后重试',
+  BILITOY_ROOM_ONLY: '该操作仅适用于 B 站幺筒好友房',
+  ROOM_NOT_FOUND: '房间不存在或已经关闭',
 }
 
 function readableError(error: unknown, fallback: string): string {
@@ -651,12 +655,13 @@ export function useYaotongRemoteGame(options: YaotongRemoteGameOptions = {}) {
       yaotongMode.value = mode
       inner.mode.value = mode
       const info = await createRoomApi(
-        'east', 4, playerId.value, 'yaotong', enableLlm, length, mode)
-      roomId.value = info.roomId
+        'east', 4, playerId.value, 'yaotong', enableLlm, length, mode,
+        ...(isBiliToy ? [characterId] as const : [] as const))
       matchLength.value = info.matchLength ?? length
       if (info.yaotongMode) yaotongMode.value = info.yaotongMode
-      const joined = await joinRoomApi(
+      const joined = info.joined ?? await joinRoomApi(
         info.roomId, nicknameValue || '玩家', playerId.value, characterId)
+      roomId.value = info.roomId
       mySeat.value = joined.seat
       nickname.value = joined.nickname
       rejoinCode.value = joined.rejoinCode

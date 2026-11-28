@@ -7,8 +7,16 @@ declare const process: { env: Record<string, string | undefined> }
 // 本地 e2e 冒烟可用 VITE_API_TARGET 指向其他后端端口（默认 8000 开发实例）。
 const apiTarget = process.env.VITE_API_TARGET ?? 'http://127.0.0.1:8000'
 
-export default defineConfig({
-  plugins: [vue()],
+export default defineConfig(({ mode }) => ({
+  plugins: [vue(), ...(mode === 'bilitoy' ? [{
+    name: 'bilitoy-html',
+    transformIndexHtml(html: string) {
+      return html.replace(/<!-- Google tag \(gtag\.js\) -->[\s\S]*?<!-- End Google tag -->/,
+        '<script defer src="https://s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js"></script>')
+        .replace(/\s*<link rel="manifest"[^>]*>/, '')
+    },
+  }] : [])],
+  ...(mode === 'bilitoy' ? { build: { outDir: 'dist-bilitoy', emptyOutDir: true } } : {}),
   // 完整规则按需加载，提前优化解析器以免首次打开时开发页面重载。
   optimizeDeps: { include: ['markdown-it'] },
   test: {
@@ -46,4 +54,4 @@ export default defineConfig({
       },
     }
   },
-})
+}))

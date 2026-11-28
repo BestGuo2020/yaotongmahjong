@@ -26,6 +26,7 @@ import { cancelLocalLlmAudioPlayback } from './game/core/presentation/llmAudioBu
 import type { GameMode } from './game/core/contracts/activeGamePort'
 import type { TileType } from './game/core/contracts/types'
 import { useWakuDemoAuth } from './game/online/session/useWakuDemoAuth'
+import { inviteRoomCode, isBiliToy, shareBiliToyRoom } from './platform/bilitoy'
 import { useRoomAvailability } from './game/online/session/useRoomAvailability'
 import { useRemoteContinueCountdown } from './game/online/presentation/useRemoteContinueCountdown'
 import type { TableThemeName } from './components/table/three/tableTheme'
@@ -100,7 +101,8 @@ const emotes = useYaotongEmotes({
 })
 const animeCharacterId = ref<CharacterId>(readAnimeCharacterPreference())
 const localSource = useYaotongGame()
-const gameMode = ref<GameMode>('local')
+const initialInvite = isBiliToy ? inviteRoomCode(window.location.search) : ''
+const gameMode = ref<GameMode>(initialInvite ? 'remote' : 'local')
 const online = useYaotongRemoteGame({
   playSound: playEffect,
   playSoundAndWait: playEffectAndWait,
@@ -168,11 +170,13 @@ const replay = useReplayRecorder({ meta: () => ({
   humanSeat: 0, yaotongMode: yaotongGame.local.mode.value,
 }) })
 const { roomMeta } = useRoomAvailability(gameMode, online.roomId, 'yaotong')
-const wakuAuth = useWakuDemoAuth()
+const wakuAuth = useWakuDemoAuth(!isBiliToy)
 const pendingRemoteLogin = ref(false)
 const nicknameInput = ref('')
-const joinCode = ref('')
+const joinCode = ref(initialInvite)
 const copied = ref(false)
+const shareNotice = ref('')
+watch(online.roomId, () => { shareNotice.value = '' })
 const leaving = ref(false)
 const closing = ref(false)
 const matchStarting = ref(false)
@@ -312,7 +316,7 @@ async function openReplay(id: string) {
 }
 
 function onGameModeChange(mode: GameMode) {
-  if (mode === 'remote' && !wakuAuth.authenticated.value) {
+  if (mode === 'remote' && !isBiliToy && !wakuAuth.authenticated.value) {
     pendingRemoteLogin.value = true
     wakuAuth.error.value = '联机对战需要先登录 WakuDemo 账号'
     return
@@ -350,6 +354,7 @@ async function joinRemoteRoom() {
   if (code.length !== 6) return
   await online.joinRoom(
     code, nicknameInput.value.trim() || '玩家', animeCharacterId.value)
+  if (isBiliToy && online.roomId.value === code) joinCode.value = ''
 }
 
 async function resumeRemoteSession() {
@@ -395,13 +400,29 @@ function leaveRemoteMatch() {
   gameMode.value = 'local'
 }
 
-function copyRoomId() {
+async function copyRoomId() {
   const text = online.roomId.value
   if (!text) return
-  void navigator.clipboard?.writeText(text)
+  try {
+    if (!navigator.clipboard) throw new Error('clipboard_unavailable')
+    await navigator.clipboard.writeText(text)
+  } catch {
+    if (isBiliToy) shareNotice.value = `请手动分享房间码 ${text}`
+    return
+  }
+  shareNotice.value = ''
   copied.value = true
   if (copiedTimer !== null) clearTimeout(copiedTimer)
   copiedTimer = setTimeout(() => { copied.value = false }, 1500)
+}
+
+async function shareRoom() {
+  const roomId = online.roomId.value
+  if (!roomId) return
+  if (!await shareBiliToyRoom(roomId) && online.roomId.value === roomId) {
+    await copyRoomId()
+    if (copied.value) shareNotice.value = '房间码已复制，可以发给好友'
+  }
 }
 
 function startGameWithAudio() {
@@ -528,6 +549,7 @@ function changeTableTheme(theme: TableThemeName) {
 
       <LobbyView v-if="showLobby"
         :game-mode="gameMode"
+        :bilitoy="isBiliToy"
         v-model:yaotong-length="yaotongGame.length.value"
         v-model:yaotong-mode="yaotongGame.local.mode.value"
         v-model:nickname-input="nicknameInput"
@@ -552,6 +574,7 @@ function changeTableTheme(theme: TableThemeName) {
         :all-occupied-ready="allOccupiedReady"
         :match-starting="matchStarting"
         :copied="copied"
+        :share-notice="shareNotice"
         :leaving="leaving"
         :closing="closing"
         :waku-authenticated="wakuAuth.authenticated.value"
@@ -564,6 +587,7 @@ function changeTableTheme(theme: TableThemeName) {
         @join-room="joinRemoteRoom"
         @resume-session="resumeRemoteSession"
         @copy-room="copyRoomId"
+        @share-room="shareRoom"
         @toggle-ready="toggleReady"
         @start-remote="startRemoteMatch"
         @reserve-seat="online.reserveLlmSeat($event.seat, $event.providerId, $event.style)"
@@ -608,7 +632,7 @@ function changeTableTheme(theme: TableThemeName) {
       :before-load="replay.flush" :notice="replayNotice" @view="openReplay" />
     <ReplayViewer v-if="replayView" :match="replayView.match" :rounds="replayView.rounds"
       back-label="← 返回回放列表" @close="replayView = null; replayOpen = true" />
-    <StatsOverlay v-model:open="statsOpen" :authenticated="wakuAuth.authenticated.value"
+    <StatsOverlay v-if="!isBiliToy" v-model:open="statsOpen" :authenticated="wakuAuth.authenticated.value"
       :account-id="wakuAuth.account.value?.id ?? ''" :account-name="wakuAuth.account.value?.displayName ?? ''"
       @login="wakuAuth.login" />
   </main>
