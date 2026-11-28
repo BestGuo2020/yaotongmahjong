@@ -17,6 +17,30 @@ export default defineConfig(({ mode }) => ({
     },
   }] : [])],
   ...(mode === 'bilitoy' ? { build: { outDir: 'dist-bilitoy', emptyOutDir: true } } : {}),
+  css: {
+    postcss: {
+      plugins: [{
+        postcssPlugin: 'webview-theme-colors',
+        Once(root, { list }) {
+          // Android WebView 114 可能把复合声明中的动态混色渲染为文字色。
+          // 先用变量解析每层颜色，再将颜色传给边框或阴影。
+          root.walkDecls(/^(border|box-shadow|text-shadow)$/, decl => {
+            if (!decl.value.includes('color-mix(') || !decl.value.includes('var(')) return
+            const layers = list.comma(decl.value).map((layer, index) => {
+              const tokens = list.space(layer)
+              const colorIndex = tokens.findIndex(token => token.startsWith('color-mix(') && token.includes('var('))
+              if (colorIndex < 0) return layer
+              const color = `--webview-${decl.prop}-color-${index}`
+              decl.cloneBefore({ prop: color, value: tokens[colorIndex] })
+              tokens[colorIndex] = `var(${color})`
+              return tokens.join(' ')
+            })
+            decl.value = layers.join(', ')
+          })
+        },
+      }],
+    },
+  },
   // 完整规则按需加载，提前优化解析器以免首次打开时开发页面重载。
   optimizeDeps: { include: ['markdown-it'] },
   test: {
