@@ -14,10 +14,12 @@ interface ToyContainerState {
   immersive: boolean
 }
 
-interface BiliToyPlayerProfile {
+export interface BiliToyPlayerProfile {
   nickname: string
   avatar: string
 }
+
+export type BiliToySeatProfiles = ReadonlyArray<BiliToyPlayerProfile | null>
 
 interface ToySdk {
   share?(options: { path: string }): Promise<void>

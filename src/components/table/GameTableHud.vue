@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import BiliToyProfileButton from '../account/BiliToyProfileButton.vue'
+import type { BiliToySeatProfiles } from '../../platform/bilitoy'
 import MahjongTile from '../MahjongTile.vue'
 import TableControlIcon from './TableControlIcon.vue'
 import YaotongSeatMarker from '../yaotong/YaotongSeatMarker.vue'
@@ -44,6 +45,8 @@ interface Props {
   themeName: TableThemeName
   players: GamePlayer[]
   user: GamePlayer
+  /** 按本家视角排列，和幺筒牌桌座位一致。 */
+  roomProfiles?: BiliToySeatProfiles
   phase: GamePhase
   wall: TileType[]
   wallHeadDrawn: number
@@ -279,9 +282,11 @@ const waitsOpen = ref(false)
 const userNicknameOpen = ref(false)
 const profileAvailable = computed(() => isBiliToy && props.rulesetId === 'yaotong')
 const { profile } = useBiliToyProfile()
-const userBiliProfile = computed(() => profileAvailable.value ? profile.value : null)
+const roomUserProfile = computed(() => props.roomProfiles?.[props.user.seat] ?? null)
+const userBiliProfile = computed(() => profileAvailable.value
+  ? (props.online ? roomUserProfile.value : profile.value) : null)
 const failedBiliAvatar = ref('')
-watch(userBiliProfile, () => { failedBiliAvatar.value = '' })
+watch(() => userBiliProfile.value?.avatar, () => { failedBiliAvatar.value = '' })
 
 function closeUserNicknameOnFocusOut(event: FocusEvent) {
   if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) {
@@ -748,13 +753,15 @@ function onUserAvatarError() {
     <!-- players 已按本家视角排序，但 player.seat 保留服务器绝对座位；气泡必须按本地索引读取。 -->
     <PlayerSeat
       v-for="(player, index) in players.slice(1)" :key="player.seat" :player="player"
+      :name-override="roomProfiles?.[player.seat]?.nickname"
+      :class="{ 'has-bilitoy-nickname': roomProfiles?.[player.seat]?.nickname }"
       :data-yaotong-seat="index + 1"
       :emote-click="canOpenEmotes"
       :nickname-on-tap="rulesetId === 'yaotong' && !canOpenEmotes"
       :position="seatPosition[index + 1]" :active="currentPlayer === index + 1"
       :action-active="tableActionEvent?.actorIndex === index + 1 || yaotongView?.declarationCues.some(cue => cue.actorIndex === index + 1)" :score-delta="scoreDeltaFor(index + 1)"
       :score-flow-id="presentedScoreFlowEvent?.id" :dealer="dealer === index + 1"
-      :avatar-override="themeName === 'llmAnime' ? animeAvatarForPlayer(player) : undefined"
+      :avatar-override="roomProfiles?.[player.seat]?.avatar || (themeName === 'llmAnime' ? animeAvatarForPlayer(player) : undefined)"
       :theme-name="themeName"
       :bubble="presentedLlmBubbles?.[index + 1]"
       :quick-chat-bubble="Boolean(chatBubbles?.[index + 1])"
@@ -765,7 +772,7 @@ function onUserAvatarError() {
           v-if="bloodFlow"
           :aria-label="`${player.name}，胡${bloodFlow.seats[player.seat].winCount}次，查看流水`"
           @click="settlementHost?.showDetails(player.seat)">胡 {{ bloodFlow.seats[player.seat].winCount }}次</button>
-        <YaotongSeatMarker v-else :name="player.name" :status="yaotongView?.seats[index + 1]" />
+        <YaotongSeatMarker v-else :name="roomProfiles?.[player.seat]?.nickname || player.name" :status="yaotongView?.seats[index + 1]" />
       </template>
     </PlayerSeat>
 
@@ -818,7 +825,7 @@ function onUserAvatarError() {
           <div v-if="rulesetId === 'yaotong' && userNicknameOpen"
             class="nickname-popover user-nickname-popover" :class="{ 'with-profile-action': profileAvailable }">
             <span role="status">{{ userDisplayName }}</span>
-            <BiliToyProfileButton v-if="profileAvailable" />
+            <slot name="profile-action"><BiliToyProfileButton v-if="profileAvailable && !online" /></slot>
           </div>
         </Transition>
         <button v-if="bloodFlow" type="button" class="blood-flow-pile-badge win-count-bottom" :data-pile-seat="user.seat"

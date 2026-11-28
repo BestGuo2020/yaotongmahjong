@@ -16,6 +16,7 @@ import type { LlmSeatRequest, RoomMeta, RoomSeatState } from '../../game/online/
 import type { SeatLlmReservation } from './roomSeatLlm'
 import type { StoredSession } from '../../game/online/session/remoteSessionStore'
 import { YAOTONG_MODES, type YaotongMode } from '../../game/variants/yaotong/mode'
+import type { BiliToySeatProfiles } from '../../platform/bilitoy'
 
 interface Props {
   gameMode: GameMode
@@ -33,6 +34,7 @@ interface Props {
   roomTimeLimit: number | null
   roomStatus?: string
   roomSeats: Array<RoomSeatState | null>
+  roomProfiles?: BiliToySeatProfiles
   reservedSeats: Array<LlmSeatRequest>
   llmEnabled: boolean
   llmAvailable: boolean
@@ -239,6 +241,7 @@ function toggleWakuDemoAuth() {
             :room-time-limit="roomTimeLimit"
             :room-status="roomStatus"
             :room-seats="roomSeats"
+            :room-profiles="roomProfiles"
             :reserved-seats="reservedSeats"
             :llm-enabled="llmEnabled"
             :effective-llm-enabled="effectiveLlmEnabled"
@@ -269,11 +272,13 @@ function toggleWakuDemoAuth() {
             @leave-match="$emit('leaveMatch')"
             @open-character="dialog = 'character'"
             @update:character-id="$emit('update:animeCharacterId', $event)"
-          />
+          >
+            <template #room-profile><slot name="room-profile" /></template>
+          </RoomPanel>
         </div>
 
         <div class="lobby-links">
-          <BiliToyProfileButton v-if="bilitoy" />
+          <BiliToyProfileButton v-if="bilitoy && gameMode === 'local'" />
           <button v-if="!bilitoy" class="text-button" data-action-role="light"
             @click="$emit('openStats')">我的战绩 →</button>
           <button class="text-button" data-action-role="light" data-testid="open-replay"

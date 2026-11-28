@@ -6,6 +6,15 @@ const profile = shallowRef<Awaited<ReturnType<typeof requestBiliToyPlayerProfile
 const pending = ref(false)
 const errorMessage = ref('')
 
+export function biliToyProfileError(error: unknown): string {
+  const type = error && typeof error === 'object' && 'type' in error ? error.type
+    : error instanceof Error ? error.message : undefined
+  if (type === 'not_logged_in') return '登录 B 站后即可使用头像昵称'
+  if (type === 'user_denied') return '已取消资料授权'
+  if (type === 'unsupported') return '请在支持资料授权的 B 站页面中打开'
+  return '暂时无法获取 B 站资料，请稍后重试'
+}
+
 async function toggleProfile() {
   if (!isBiliToy || pending.value) return
   errorMessage.value = ''
@@ -18,12 +27,7 @@ async function toggleProfile() {
   try {
     profile.value = await requestBiliToyPlayerProfile()
   } catch (error) {
-    const type = error && typeof error === 'object' && 'type' in error ? error.type
-      : error instanceof Error ? error.message : undefined
-    if (type === 'not_logged_in') errorMessage.value = '登录 B 站后即可使用头像昵称'
-    else if (type === 'user_denied') errorMessage.value = '已取消资料授权'
-    else if (type === 'unsupported') errorMessage.value = '请在支持资料授权的 B 站页面中打开'
-    else errorMessage.value = '暂时无法获取 B 站资料，请稍后重试'
+    errorMessage.value = biliToyProfileError(error)
   } finally {
     pending.value = false
   }

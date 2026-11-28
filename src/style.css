@@ -4297,7 +4297,7 @@ button { font: inherit; }
 /* 手机矮横屏的座位卡不显示昵称占位；点头像弹出完整昵称，桌面仍保留两行昵称。 */
 @container game (max-height: 460px) {
   .game-app .yaotong-table .player-name { display: none; }
-  .game-app .yaotong-table .user-identity.has-bilitoy-nickname .player-name {
+  .game-app .yaotong-table .has-bilitoy-nickname .player-name {
     display: block;
     max-width: 72px;
     overflow: hidden;

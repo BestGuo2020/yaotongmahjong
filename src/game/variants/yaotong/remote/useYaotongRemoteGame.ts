@@ -28,7 +28,7 @@ import {
 } from '../../../online/session/remoteSessionStore'
 import { decodeServerMessage } from '../../../online/protocol/decoder'
 import { createRoomSocketTransport } from '../../../online/transport/roomSocket'
-import { isBiliToy } from '../../../../platform/bilitoy'
+import { isBiliToy, type BiliToyPlayerProfile, type BiliToySeatProfiles } from '../../../../platform/bilitoy'
 import type { YaotongEmoteId } from '../emotes'
 import { useYaotongGame } from '../useYaotongGame'
 import { useYaotongPort } from '../useYaotongPort'
@@ -122,6 +122,9 @@ export function useYaotongRemoteGame(options: YaotongRemoteGameOptions = {}) {
   const isCreator = ref(false)
   const creatorSeat = ref<number | null>(null)
   const roomSeats = ref<Array<RoomSeatState | null>>([])
+  const bilitoyProfiles = ref<BiliToySeatProfiles>()
+  const bilitoyProfilePending = ref<boolean | null>(null)
+  const bilitoyProfileError = ref('')
   const reservedSeats = ref<Array<LlmSeatRequest>>([])
   const llmEnabled = ref(false)
   const llmAvailable = ref(false)
@@ -356,6 +359,16 @@ export function useYaotongRemoteGame(options: YaotongRemoteGameOptions = {}) {
       if (inner.autoplay.value) socket.send({ kind: 'auto', enabled: true })
       return
     }
+    if (isBiliToy && kind === 'yt_bilitoy_profiles') {
+      const { roomId: messageRoom, profiles } = message as { roomId: string; profiles: BiliToySeatProfiles }
+      if (!roomId.value || messageRoom !== roomId.value || !isYtSeat(mySeat.value)
+          || !Array.isArray(profiles) || profiles.length !== 4
+          || profiles.some(profile => profile !== null && (typeof profile?.nickname !== 'string'
+            || typeof profile.avatar !== 'string'))) return
+      bilitoyProfiles.value = profiles
+      if (Boolean(profiles[mySeat.value]) === bilitoyProfilePending.value) bilitoyProfilePending.value = null
+      return
+    }
     if (kind === 'yt_snapshot') {
       const snapshot = message as YtSnapshot
       if (snapshot.matchFinished && returnedMatchId === (snapshot.matchId ?? snapshot.roomId)) return
@@ -448,6 +461,11 @@ export function useYaotongRemoteGame(options: YaotongRemoteGameOptions = {}) {
     }
     if (kind === 'error') {
       const code = String((message as { code?: unknown })?.code ?? 'UNKNOWN')
+      if (code === 'INVALID_BILITOY_PROFILE' || code === 'BILITOY_PROFILE_UNAVAILABLE') {
+        bilitoyProfilePending.value = null
+        bilitoyProfileError.value = '同步头像昵称失败，请稍后重试'
+        return
+      }
       if (code === 'AUTH_REQUIRED') {
         window.dispatchEvent(new Event('wakudemo-auth-required'))
         return
@@ -535,6 +553,23 @@ export function useYaotongRemoteGame(options: YaotongRemoteGameOptions = {}) {
   }, { flush: 'sync' })
   watch(socket.status, () => clearLlmSpeech(true), { flush: 'sync' })
 
+  watch(socket.status, (status) => {
+    if (status === 'connected' || bilitoyProfilePending.value === null) return
+    bilitoyProfilePending.value = null
+    bilitoyProfileError.value = '联机已断开，重连后请检查展示状态'
+  }, { flush: 'sync' })
+
+  const canSetBiliToyProfile = computed(() => Boolean(bilitoyProfiles.value && roomId.value
+    && isYtSeat(mySeat.value) && socket.status.value === 'connected' && bilitoyProfilePending.value === null))
+
+  function setBiliToyProfile(expectedRoom: string, profile: BiliToyPlayerProfile | null): boolean {
+    if (expectedRoom !== roomId.value || !canSetBiliToyProfile.value) return false
+    bilitoyProfileError.value = ''
+    if (!socket.send({ kind: 'yt_set_bilitoy_profile', profile })) return false
+    bilitoyProfilePending.value = profile !== null
+    return true
+  }
+
   const interactionsAvailable = computed(() => {
     const state = inner.state.value
     return socket.status.value === 'connected' && sessionStatus.value === 'playing'
@@ -619,6 +654,9 @@ export function useYaotongRemoteGame(options: YaotongRemoteGameOptions = {}) {
     isCreator.value = false
     creatorSeat.value = null
     roomSeats.value = []
+    bilitoyProfiles.value = undefined
+    bilitoyProfilePending.value = null
+    bilitoyProfileError.value = ''
     reservedSeats.value = []
     llmEnabled.value = false
     llmAvailable.value = false
@@ -843,6 +881,11 @@ export function useYaotongRemoteGame(options: YaotongRemoteGameOptions = {}) {
     isCreator,
     creatorSeat,
     roomSeats,
+    bilitoyProfiles,
+    bilitoyProfilePending,
+    bilitoyProfileError,
+    canSetBiliToyProfile,
+    setBiliToyProfile,
     reservedSeats,
     llmEnabled,
     llmAvailable,

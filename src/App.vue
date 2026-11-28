@@ -27,6 +27,7 @@ import type { GameMode } from './game/core/contracts/activeGamePort'
 import type { TileType } from './game/core/contracts/types'
 import { useWakuDemoAuth } from './game/online/session/useWakuDemoAuth'
 import { inviteRoomCode, isBiliToy, shareBiliToyRoom } from './platform/bilitoy'
+import BiliToyRoomProfileButton from './components/account/BiliToyRoomProfileButton.vue'
 import { useRoomAvailability } from './game/online/session/useRoomAvailability'
 import { useRemoteContinueCountdown } from './game/online/presentation/useRemoteContinueCountdown'
 import type { TableThemeName } from './components/table/three/tableTheme'
@@ -124,6 +125,25 @@ const online = useYaotongRemoteGame({
       emotes.show(event.emote, event.fromSeat, event.targetSeat)
     }
   },
+})
+const roomProfileControl = computed(() => {
+  const profiles = online.bilitoyProfiles.value
+  const roomId = online.roomId.value
+  if (gameMode.value !== 'remote' || !profiles || !roomId) return undefined
+  return {
+    roomId,
+    shared: Boolean(profiles[online.mySeat.value]),
+    enabled: online.canSetBiliToyProfile.value,
+    syncing: online.bilitoyProfilePending.value !== null,
+    error: online.bilitoyProfileError.value,
+    setProfile: online.setBiliToyProfile,
+  }
+})
+const tableProfiles = computed(() => {
+  const profiles = online.bilitoyProfiles.value
+  const seat = online.mySeat.value
+  if (!roomProfileControl.value || !profiles || seat < 0) return undefined
+  return profiles.map((_, localSeat) => profiles[(seat + localSeat) % profiles.length] ?? null)
 })
 watch([gameMode, replayOpen, replayView], ([mode, replayList, replayMatch]) => {
   if (mode !== 'remote' || replayList || replayMatch) cancelLocalLlmAudioPlayback()
@@ -474,6 +494,8 @@ function changeTableTheme(theme: TableThemeName) {
         v-if="players.length && user"
         :players="players"
         :user="user"
+        :online="gameMode === 'remote'"
+        :room-profiles="tableProfiles"
         :phase="phase"
         :wall="wall"
         :wall-head-drawn="wallHeadDrawn"
@@ -544,6 +566,9 @@ function changeTableTheme(theme: TableThemeName) {
             :show-actions="showActions" :show-auto-play="showAutoPlay"
             :send-quick-chat="interactionsEnabled ? sendQuickChat : undefined" @toggle-auto-play="toggleAutoPlay" />
         </template>
+        <template v-if="roomProfileControl" #profile-action>
+          <BiliToyRoomProfileButton v-bind="roomProfileControl" />
+        </template>
       </GameTableHud>
 
 
@@ -565,6 +590,7 @@ function changeTableTheme(theme: TableThemeName) {
         :room-time-limit="3600"
         :room-status="online.roomStatus.value"
         :room-seats="online.roomSeats.value"
+        :room-profiles="roomProfileControl ? online.bilitoyProfiles.value : undefined"
         :reserved-seats="online.reservedSeats.value"
         :llm-enabled="online.llmEnabled.value"
         :llm-available="online.llmAvailable.value"
@@ -599,7 +625,11 @@ function changeTableTheme(theme: TableThemeName) {
         @open-rules="rulesOpen = true"
         @waku-login="wakuAuth.login"
         @waku-logout="wakuAuth.logout"
-      />
+      >
+        <template v-if="roomProfileControl" #room-profile>
+          <BiliToyRoomProfileButton v-bind="roomProfileControl" />
+        </template>
+      </LobbyView>
       <SettlementOverlay
         v-model:result-visible="resultVisible"
         :result="result"

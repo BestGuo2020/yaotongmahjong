@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import type { BiliToySeatProfiles } from '../../platform/bilitoy'
 import { animeCharacterAvatarUrl } from '../../game/llm/animeCharacterPreference'
 import { resolveAnimeCharacter, type CharacterId } from '../../game/llm/animeCharacters'
 import {
@@ -28,6 +29,7 @@ interface Props {
   /** 服务端房间状态：playing + 本家在房间面板 ⇒ 本家在牌桌上「暂离」。 */
   roomStatus?: string
   roomSeats: Array<RoomSeatState | null>
+  roomProfiles?: BiliToySeatProfiles
   /**
    * 房主预留的空位（大模型专属，真人不可加入）；未列入的空位「自动选择」= 真人可占。
    * 服务端真值，随房间信息轮询刷新。
@@ -154,6 +156,7 @@ function startPayload() {
     <button v-if="bilitoy" class="text-button" data-action-role="light" type="button"
       @click="$emit('share')">邀请好友</button>
     <p v-if="shareNotice" class="room-limit-note" role="status">{{ shareNotice }}</p>
+    <slot name="room-profile" />
     <div class="room-game-config"><b>{{ matchName }}</b><span>·</span><b>{{ ruleName }}</b></div>
     <p v-if="effectiveLlmEnabled" class="room-llm-note on">
       <img :src="robotIconUrl" alt="" aria-hidden="true">空位由大模型代打
@@ -192,7 +195,10 @@ function startPayload() {
       >
         <span class="room-seat-no">{{ index + 1 }}</span>
         <template v-if="seat">
-          <b>{{ seat.nickname }}</b>
+          <img v-if="roomProfiles?.[index]?.avatar" :key="roomProfiles[index]?.avatar" class="room-seat-avatar"
+            :src="roomProfiles[index]?.avatar" alt="" referrerpolicy="no-referrer"
+            @error="($event.target as HTMLImageElement).hidden = true" />
+          <b :title="roomProfiles?.[index]?.nickname || seat.nickname">{{ roomProfiles?.[index]?.nickname || seat.nickname }}</b>
           <em v-if="seat.ready">已准备</em>
           <em v-else class="unready">未准备</em>
         </template>
@@ -261,6 +267,7 @@ function startPayload() {
 </template>
 
 <style scoped>
+.room-seat-avatar { width: 20px; height: 20px; border-radius: 4px; object-fit: cover; flex-shrink: 0; }
 .room-away-note {
   margin: 0 0 8px;
   padding: 7px 10px;

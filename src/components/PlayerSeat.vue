@@ -20,6 +20,7 @@ const props = withDefaults(defineProps<{
   themeName?: TableThemeName
   /** 主题表现头像覆盖，不修改权威玩家 avatar。 */
   avatarOverride?: string
+  nameOverride?: string
   /** 玩家快捷语或 AI 吐槽气泡（由上层管理过期）。 */
   bubble?: { text: string; id: number; persistent?: boolean } | null
   quickChatBubble?: boolean
@@ -37,6 +38,7 @@ function toggleNickname() {
   nicknameOpen.value = !nicknameOpen.value
 }
 watch(() => props.nicknameOnTap, (enabled) => { if (!enabled) nicknameOpen.value = false })
+const displayName = computed(() => props.nameOverride || props.player.name)
 const avatarSrc = ref(displayImageSrc(props.avatarOverride || props.player.avatar))
 watch(() => [props.avatarOverride, props.player.avatar, materializedImageVersion.value], () => {
   avatarSrc.value = displayImageSrc(props.avatarOverride || props.player.avatar)
@@ -52,26 +54,26 @@ const animeStyle = computed(() => props.themeName === 'llmAnime'
 </script>
 
 <template>
-  <section class="player-seat" :class="[`seat-${position}`, { active, 'action-active': actionActive, 'nickname-open': nicknameOpen }]" :style="animeStyle" :aria-label="player.name">
+  <section class="player-seat" :class="[`seat-${position}`, { active, 'action-active': actionActive, 'nickname-open': nicknameOpen }]" :style="animeStyle" :aria-label="displayName">
     <div class="avatar-wrap">
       <span v-if="dealer" class="dealer-badge">庄</span>
       <button v-if="emoteClick" type="button" class="avatar-button"
-        :aria-label="`对${player.name}使用互动道具`" :title="player.name" aria-haspopup="dialog"
+        :aria-label="`对${displayName}使用互动道具`" :title="displayName" aria-haspopup="dialog"
         @click.stop="emit('emote')">
-        <img class="avatar" :src="avatarSrc" :alt="`${player.name}头像`" @error="onAvatarError" />
+        <img class="avatar" :src="avatarSrc" :alt="`${displayName}头像`" referrerpolicy="no-referrer" @error="onAvatarError" />
       </button>
       <button v-else-if="nicknameOnTap" type="button" class="avatar-button"
-        :aria-label="`查看${player.name}的昵称`" :aria-expanded="nicknameOpen"
+        :aria-label="`查看${displayName}的昵称`" :aria-expanded="nicknameOpen"
         @click.stop="toggleNickname" @keydown.esc="nicknameOpen = false" @blur="nicknameOpen = false">
-        <img class="avatar" :src="avatarSrc" :alt="`${player.name}头像`" @error="onAvatarError" />
+        <img class="avatar" :src="avatarSrc" :alt="`${displayName}头像`" referrerpolicy="no-referrer" @error="onAvatarError" />
       </button>
-      <img v-else class="avatar" :src="avatarSrc" :alt="`${player.name}头像`" @error="onAvatarError" />
+      <img v-else class="avatar" :src="avatarSrc" :alt="`${displayName}头像`" referrerpolicy="no-referrer" @error="onAvatarError" />
       <div class="player-info">
-        <strong><span class="player-name">{{ player.name }}</span></strong>
+        <strong><span class="player-name">{{ displayName }}</span></strong>
         <span>{{ player.score }}</span>
       </div>
       <Transition name="nickname-reveal">
-        <div v-if="nicknameOpen && nicknameOnTap" class="nickname-popover" role="status" aria-live="polite">{{ player.name }}</div>
+        <div v-if="nicknameOpen && nicknameOnTap" class="nickname-popover" role="status" aria-live="polite">{{ displayName }}</div>
       </Transition>
       <slot name="footer" />
       <span v-if="active" class="turn-dot"></span>
