@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
+import BiliToyProfileButton from '../account/BiliToyProfileButton.vue'
 import AnimeCharacterPicker from '../llm/AnimeCharacterPicker.vue'
 import YaotongMatchPicker from '../yaotong/YaotongMatchPicker.vue'
 import YaotongModePicker from '../yaotong/YaotongModePicker.vue'
@@ -272,6 +273,7 @@ function toggleWakuDemoAuth() {
         </div>
 
         <div class="lobby-links">
+          <BiliToyProfileButton v-if="bilitoy" />
           <button v-if="!bilitoy" class="text-button" data-action-role="light"
             @click="$emit('openStats')">我的战绩 →</button>
           <button class="text-button" data-action-role="light" data-testid="open-replay"

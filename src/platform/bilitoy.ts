@@ -14,14 +14,39 @@ interface ToyContainerState {
   immersive: boolean
 }
 
+interface BiliToyPlayerProfile {
+  nickname: string
+  avatar: string
+}
+
 interface ToySdk {
   share?(options: { path: string }): Promise<void>
+  getUserProfile?(): Promise<BiliToyPlayerProfile>
   getContainerState?(): Promise<ToyContainerState>
   onContainerChange?(listener: (state: ToyContainerState) => void): () => void
 }
 
 function toySdk() {
   return (window as Window & { toy?: ToySdk }).toy
+}
+
+export async function requestBiliToyPlayerProfile(): Promise<BiliToyPlayerProfile> {
+  const sdk = toySdk()
+  if (!isBiliToy || !sdk?.getUserProfile) throw new Error('unsupported')
+  // 必须从玩家点击直接进入 SDK，平台在首次授权时展示确认窗口。
+  const result = await sdk.getUserProfile()
+  const nickname = typeof result?.nickname === 'string' ? result.nickname.trim() : ''
+  let avatar = ''
+  if (typeof result?.avatar === 'string') {
+    const value = result.avatar.trim()
+    try {
+      const url = new URL(value.startsWith('//') ? `https:${value}` : value)
+      if (url.protocol === 'http:') url.protocol = 'https:'
+      if (url.protocol === 'https:' && !url.username && !url.password) avatar = url.href
+    } catch { /* 无效图片地址使用游戏默认头像。 */ }
+  }
+  if (!nickname && !avatar) throw new Error('BiliToy returned no player profile')
+  return { nickname, avatar }
 }
 
 export function setupBiliToySafeArea() {

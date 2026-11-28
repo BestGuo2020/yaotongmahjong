@@ -1083,6 +1083,7 @@ button { font: inherit; }
 .seat-left .nickname-popover { left: 0; transform: none; }
 .seat-right .nickname-popover { right: 0; left: auto; transform: none; }
 .user-identity .nickname-popover { top: auto; bottom: calc(100% + 6px); left: 0; transform: none; }
+.user-identity .nickname-popover.with-profile-action { display: grid; gap: 6px; pointer-events: auto; }
 .nickname-reveal-enter-active,
 .nickname-reveal-leave-active { transition: opacity .14s ease; }
 .nickname-reveal-enter-from,
@@ -4296,6 +4297,13 @@ button { font: inherit; }
 /* 手机矮横屏的座位卡不显示昵称占位；点头像弹出完整昵称，桌面仍保留两行昵称。 */
 @container game (max-height: 460px) {
   .game-app .yaotong-table .player-name { display: none; }
+  .game-app .yaotong-table .user-identity.has-bilitoy-nickname .player-name {
+    display: block;
+    max-width: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 /* 原生胶囊只影响可能伸到右上角的界面，牌桌继续占满视口。 */
