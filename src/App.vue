@@ -32,6 +32,7 @@ import {
   requestBiliToyPlayerProfile, shareBiliToyRoom, type BiliToyPlayerProfile,
 } from './platform/bilitoy'
 import { biliToyProfileError } from './platform/bilitoyProfile'
+import { clipboardFor } from './platform/clipboard'
 import { useRoomAvailability } from './game/online/session/useRoomAvailability'
 import { useRemoteContinueCountdown } from './game/online/presentation/useRemoteContinueCountdown'
 import type { TableThemeName } from './components/table/three/tableTheme'
@@ -199,6 +200,7 @@ const copied = ref(false)
 const inviteCopy = shallowRef<{ kind: 'link' | 'code'; text: string }>()
 const inviteField = ref<HTMLInputElement>()
 const inviteCopyNotice = ref('')
+const canCopyInvite = computed(() => Boolean(clipboardFor('clipboard-write')))
 let sharingRoomId = ''
 watch(online.roomId, () => {
   inviteCopy.value = undefined
@@ -471,8 +473,9 @@ async function copyRoomId() {
   const text = online.roomId.value
   if (!text) return
   try {
-    if (!navigator.clipboard) throw new Error('clipboard_unavailable')
-    await navigator.clipboard.writeText(text)
+    const clipboard = clipboardFor('clipboard-write')
+    if (!clipboard) throw new Error('clipboard_unavailable')
+    await clipboard.writeText(text)
   } catch {
     if (isBiliToy && online.roomId.value === text) {
       inviteCopyNotice.value = ''
@@ -506,8 +509,9 @@ async function copyInviteText() {
   const invite = inviteCopy.value
   if (!invite) return
   try {
-    if (!navigator.clipboard) throw new Error('clipboard_unavailable')
-    await navigator.clipboard.writeText(invite.text)
+    const clipboard = clipboardFor('clipboard-write')
+    if (!clipboard) throw new Error('clipboard_unavailable')
+    await clipboard.writeText(invite.text)
     if (inviteCopy.value === invite) inviteCopyNotice.value = '已复制'
   } catch {
     if (inviteCopy.value !== invite) return
@@ -705,7 +709,7 @@ function changeTableTheme(theme: TableThemeName) {
           ? '好友打开链接即可进入加房页。' : '好友可以在联机对战里输入房间码。') }}</p>
         <div class="dialog-actions">
           <button class="primary" type="button" data-action-role="primary" @click="copyInviteText">
-            {{ inviteCopy.kind === 'link' ? '复制邀请链接' : '复制房间码' }}
+            {{ canCopyInvite ? '复制' : '选中' }}{{ inviteCopy.kind === 'link' ? '邀请链接' : '房间码' }}
           </button>
         </div>
       </LobbyDialog>

@@ -17,6 +17,7 @@ import type { SeatLlmReservation } from './roomSeatLlm'
 import type { StoredSession } from '../../game/online/session/remoteSessionStore'
 import { YAOTONG_MODES, type YaotongMode } from '../../game/variants/yaotong/mode'
 import { readBiliToyRoomInput, type BiliToySeatProfiles } from '../../platform/bilitoy'
+import { clipboardFor } from '../../platform/clipboard'
 
 interface Props {
   gameMode: GameMode
@@ -86,6 +87,8 @@ const canUseRooms = computed(() => props.bilitoy || (props.wakuAuthenticated && 
 const canJoin = computed(() => props.bilitoy ? Boolean(readBiliToyRoomInput(props.joinCode)) : Boolean(props.joinCode.trim()))
 const joinInput = ref<HTMLInputElement>()
 const pasteNotice = ref('')
+const canReadClipboard = computed(() => Boolean(clipboardFor('clipboard-read')))
+const pasteManually = '请在输入框内按 Ctrl+V，或长按选择粘贴。'
 const pickerReturn = ref<'create' | null>(null)
 const remoteLlmEnabled = ref(false)
 const canEnableLlm = computed(() => props.roomMeta?.llmAvailable === true)
@@ -161,7 +164,9 @@ function onJoinPaste(event: ClipboardEvent) {
 
 async function pasteJoinInput() {
   try {
-    const code = readBiliToyRoomInput(await navigator.clipboard.readText())
+    const clipboard = clipboardFor('clipboard-read')
+    if (!clipboard) throw new Error('clipboard_unavailable')
+    const code = readBiliToyRoomInput(await clipboard.readText())
     if (dialog.value !== 'join') return
     if (code) {
       pasteNotice.value = ''
@@ -172,7 +177,7 @@ async function pasteJoinInput() {
   } catch {
     if (dialog.value !== 'join') return
     joinInput.value?.focus()
-    pasteNotice.value = '请在输入框内按 Ctrl+V，或长按选择粘贴。'
+    pasteNotice.value = pasteManually
   }
 }
 
@@ -358,10 +363,13 @@ function toggleWakuDemoAuth() {
         </label>
         <p v-if="pasteNotice" class="dialog-hint" role="status">{{ pasteNotice }}</p>
         <p v-else-if="bilitoy && joinCode.trim() && !canJoin" class="dialog-hint" role="status">请输入有效房间码或 B 站邀请链接。</p>
-        <p v-else class="dialog-hint">{{ bilitoy ? '请在房主开局前加入。' : '场次和规则玩法由房主设置，加入后可查看。' }}</p>
+        <p v-else-if="bilitoy" class="dialog-hint">{{ canReadClipboard ? '请在房主开局前加入。' : pasteManually }}</p>
+        <p v-else class="dialog-hint">场次和规则玩法由房主设置，加入后可查看。</p>
         <div class="dialog-actions">
           <button class="secondary" type="button" data-action-role="light" @click="dialog = null">取消</button>
-          <button v-if="bilitoy" class="secondary" type="button" data-action-role="light" @click="pasteJoinInput">粘贴</button>
+          <button v-if="bilitoy" class="secondary" type="button" data-action-role="light" @click="pasteJoinInput">
+            {{ canReadClipboard ? '粘贴' : '在输入框粘贴' }}
+          </button>
           <button class="primary" type="button" data-action-role="primary"
             data-testid="lobby-join-confirm"
             :disabled="!(bilitoy || wakuAuthenticated) || !canJoin || sessionStatus === 'joining'"
