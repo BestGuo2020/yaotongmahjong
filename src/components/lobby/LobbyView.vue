@@ -89,6 +89,8 @@ const joinInput = ref<HTMLInputElement>()
 const pasteNotice = ref('')
 const canReadClipboard = computed(() => Boolean(clipboardFor('clipboard-read')))
 const pasteManually = '请在输入框内按 Ctrl+V，或长按选择粘贴。'
+const emptyClipboard = '这次粘贴没有收到文本。请确认已复制房间码或 B 站邀请链接。'
+let waitingForPaste = false
 const pickerReturn = ref<'create' | null>(null)
 const remoteLlmEnabled = ref(false)
 const canEnableLlm = computed(() => props.roomMeta?.llmAvailable === true)
@@ -155,24 +157,42 @@ function onJoinInput(event: Event) {
 
 function onJoinPaste(event: ClipboardEvent) {
   if (!props.bilitoy) return
-  const code = readBiliToyRoomInput(event.clipboardData?.getData('text/plain') ?? '')
+  waitingForPaste = false
+  const text = event.clipboardData?.getData('text/plain') ?? ''
+  if (!text.trim()) {
+    event.preventDefault()
+    pasteNotice.value = emptyClipboard
+    return
+  }
+  const code = readBiliToyRoomInput(text)
   if (!code) return
   event.preventDefault()
   pasteNotice.value = ''
   emit('update:joinCode', code)
 }
 
+function onJoinKeydown(event: KeyboardEvent) {
+  if (props.bilitoy && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'v') waitingForPaste = true
+}
+
+function onJoinKeyup(event: KeyboardEvent) {
+  if (!waitingForPaste || event.key.toLowerCase() !== 'v') return
+  waitingForPaste = false
+  pasteNotice.value = '这次没有收到粘贴内容。可以右键选择粘贴，或直接打开邀请链接。'
+}
+
 async function pasteJoinInput() {
   try {
     const clipboard = clipboardFor('clipboard-read')
     if (!clipboard) throw new Error('clipboard_unavailable')
-    const code = readBiliToyRoomInput(await clipboard.readText())
+    const text = await clipboard.readText()
     if (dialog.value !== 'join') return
+    const code = readBiliToyRoomInput(text)
     if (code) {
       pasteNotice.value = ''
       emit('update:joinCode', code)
     } else {
-      pasteNotice.value = '剪贴板里没有可用的房间码或 B 站邀请链接。'
+      pasteNotice.value = text.trim() ? '剪贴板里没有可用的房间码或 B 站邀请链接。' : emptyClipboard
     }
   } catch {
     if (dialog.value !== 'join') return
@@ -359,6 +379,7 @@ function toggleWakuDemoAuth() {
             :placeholder="bilitoy ? '输入房间码或粘贴 B 站邀请链接' : '输入 6 位房间码'" autocomplete="off"
             data-testid="lobby-join-code"
             @input="onJoinInput" @paste="onJoinPaste"
+            @keydown="onJoinKeydown" @keyup="onJoinKeyup" @blur="waitingForPaste = false"
             @keyup.enter="confirmJoin" />
         </label>
         <p v-if="pasteNotice" class="dialog-hint" role="status">{{ pasteNotice }}</p>
