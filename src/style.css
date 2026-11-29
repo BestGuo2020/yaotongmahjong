@@ -4310,11 +4310,10 @@ button { font: inherit; }
 }
 
 /* B 站在顶栏两端显示账号信息和原生按钮，游戏控件使用独立的顶部偏移。 */
-:root[data-bilitoy-capsule] {
-  --bilitoy-capsule-height: 56px;
-  --bilitoy-header-right: 128px;
-}
-:root[data-bilitoy-capsule] .game-app {
+:root[data-bilitoy-mobile] { --bilitoy-capsule-height: 56px; }
+:root[data-bilitoy-capsule] { --bilitoy-header-right: 128px; }
+/* 手机端在非沉浸模式也可能保留原生胶囊。 */
+:root[data-bilitoy-mobile] .game-app {
   --topbar-top: max(var(--safe-top), var(--bilitoy-safe-top, 0px), var(--bilitoy-capsule-height));
 }
 
