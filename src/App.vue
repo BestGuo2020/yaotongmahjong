@@ -32,7 +32,7 @@ import {
   requestBiliToyPlayerProfile, shareBiliToyRoom, type BiliToyPlayerProfile,
 } from './platform/bilitoy'
 import { biliToyProfileError } from './platform/bilitoyProfile'
-import { clipboardFor } from './platform/clipboard'
+import { copyClipboardText } from './platform/clipboard'
 import { useRoomAvailability } from './game/online/session/useRoomAvailability'
 import { useRemoteContinueCountdown } from './game/online/presentation/useRemoteContinueCountdown'
 import type { TableThemeName } from './components/table/three/tableTheme'
@@ -196,21 +196,20 @@ const wakuAuth = useWakuDemoAuth(!isBiliToy)
 const pendingRemoteLogin = ref(false)
 const nicknameInput = ref('')
 const joinCode = ref(initialInvite)
-const copied = ref(false)
+const roomCopyStatus = ref<'success' | 'error'>()
 const inviteCopy = shallowRef<{ kind: 'link' | 'code'; text: string }>()
 const inviteField = ref<HTMLInputElement>()
 const inviteCopyNotice = ref('')
-const canCopyInvite = computed(() => Boolean(clipboardFor('clipboard-write')))
 let sharingRoomId = ''
 watch(online.roomId, () => {
   inviteCopy.value = undefined
-  copied.value = false
+  roomCopyStatus.value = undefined
 })
 const leaving = ref(false)
 const closing = ref(false)
 const matchStarting = ref(false)
 const statsOpen = ref(false)
-let copiedTimer: ReturnType<typeof setTimeout> | null = null
+let roomCopyTimer: ReturnType<typeof setTimeout> | null = null
 // 单机/联机共用同一套演出层：按 gameMode 切换底层 GameState 源。
 const gameSource = new Proxy({} as ReturnType<typeof useYaotongGame>, {
   get(_target, key) {
@@ -472,21 +471,11 @@ function leaveRemoteMatch() {
 async function copyRoomId() {
   const text = online.roomId.value
   if (!text) return
-  try {
-    const clipboard = clipboardFor('clipboard-write')
-    if (!clipboard) throw new Error('clipboard_unavailable')
-    await clipboard.writeText(text)
-  } catch {
-    if (isBiliToy && online.roomId.value === text) {
-      inviteCopyNotice.value = ''
-      inviteCopy.value = { kind: 'code', text }
-    }
-    return
-  }
+  const didCopy = await copyClipboardText(text)
   if (online.roomId.value !== text) return
-  copied.value = true
-  if (copiedTimer !== null) clearTimeout(copiedTimer)
-  copiedTimer = setTimeout(() => { copied.value = false }, 1500)
+  roomCopyStatus.value = didCopy ? 'success' : 'error'
+  if (roomCopyTimer !== null) clearTimeout(roomCopyTimer)
+  roomCopyTimer = setTimeout(() => { roomCopyStatus.value = undefined }, 1500)
 }
 
 async function shareRoom() {
@@ -508,13 +497,11 @@ async function shareRoom() {
 async function copyInviteText() {
   const invite = inviteCopy.value
   if (!invite) return
-  try {
-    const clipboard = clipboardFor('clipboard-write')
-    if (!clipboard) throw new Error('clipboard_unavailable')
-    await clipboard.writeText(invite.text)
-    if (inviteCopy.value === invite) inviteCopyNotice.value = '已复制'
-  } catch {
-    if (inviteCopy.value !== invite) return
+  const didCopy = await copyClipboardText(invite.text)
+  if (inviteCopy.value !== invite) return
+  if (didCopy) {
+    inviteCopyNotice.value = '已复制'
+  } else {
     inviteField.value?.focus()
     inviteField.value?.select()
     inviteCopyNotice.value = '已选中文本，请按 Ctrl+C 或长按后选择复制。'
@@ -672,7 +659,7 @@ function changeTableTheme(theme: TableThemeName) {
         :is-creator="online.isCreator.value"
         :all-occupied-ready="allOccupiedReady"
         :match-starting="matchStarting"
-        :copied="copied"
+        :room-copy-status="roomCopyStatus"
         :leaving="leaving"
         :closing="closing"
         :waku-authenticated="wakuAuth.authenticated.value"
@@ -709,7 +696,7 @@ function changeTableTheme(theme: TableThemeName) {
           ? '好友打开链接即可进入加房页。' : '好友可以在联机对战里输入房间码。') }}</p>
         <div class="dialog-actions">
           <button class="primary" type="button" data-action-role="primary" @click="copyInviteText">
-            {{ canCopyInvite ? '复制' : '选中' }}{{ inviteCopy.kind === 'link' ? '邀请链接' : '房间码' }}
+            {{ inviteCopy.kind === 'link' ? '复制邀请链接' : '复制房间码' }}
           </button>
         </div>
       </LobbyDialog>

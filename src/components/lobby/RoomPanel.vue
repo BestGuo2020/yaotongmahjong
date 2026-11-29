@@ -40,7 +40,7 @@ interface Props {
   sessionStatus: string
   allOccupiedReady: boolean
   matchStarting: boolean
-  copied: boolean
+  roomCopyStatus?: 'success' | 'error'
   bilitoy?: boolean
   leaving: boolean
   closing: boolean
@@ -150,7 +150,9 @@ function startPayload() {
     >
       <span class="room-code-label">房间码</span>
       <strong data-testid="room-code">{{ roomId }}</strong>
-      <span class="room-code-copied" :class="{ visible: copied }" aria-live="polite">已复制</span>
+      <span class="room-code-copied" :class="{ visible: roomCopyStatus, failed: roomCopyStatus === 'error' }" aria-live="polite">
+        {{ roomCopyStatus === 'error' ? '复制失败' : '已复制' }}
+      </span>
     </div>
     <div v-if="bilitoy" class="room-invite-actions">
       <button class="text-button" data-action-role="light" type="button" @click="$emit('share')">邀请好友</button>

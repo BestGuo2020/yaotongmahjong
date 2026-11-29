@@ -44,7 +44,7 @@ interface Props {
   isCreator: boolean
   allOccupiedReady: boolean
   matchStarting: boolean
-  copied: boolean
+  roomCopyStatus?: 'success' | 'error'
   leaving: boolean
   closing: boolean
   wakuAuthenticated: boolean
@@ -312,7 +312,7 @@ function toggleWakuDemoAuth() {
             :session-status="sessionStatus"
             :all-occupied-ready="allOccupiedReady"
             :match-starting="matchStarting"
-            :copied="copied"
+            :room-copy-status="roomCopyStatus"
             :bilitoy="bilitoy"
             :leaving="leaving"
             :closing="closing"

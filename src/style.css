@@ -3513,6 +3513,7 @@ button { font: inherit; }
 .room-code-label { justify-self: end; }
 .room-code-copied { justify-self: start; visibility: hidden; margin-left: 8px; border-color: color-mix(in srgb, var(--theme-positive) 55%, transparent); background: color-mix(in srgb, var(--theme-positive) 12%, transparent); color: var(--theme-positive); opacity: 0; }
 .room-code-copied.visible { visibility: visible; opacity: 1; }
+.room-code-copied.failed { border-color: var(--theme-negative); color: var(--theme-negative); background: transparent; }
 .room-code:focus-visible { outline: 3px solid var(--theme-accent); outline-offset: 3px; }
 .room-game-config { margin-top: -5px; color: var(--theme-text-muted); text-align: center; }
 .room-game-config b { color: color-mix(in srgb, var(--theme-text) 76%, var(--theme-accent)); }
