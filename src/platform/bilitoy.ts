@@ -9,6 +9,19 @@ export function inviteRoomCode(search: string): string {
   return normalizeBiliToyRoomCode(new URLSearchParams(search).get('room') ?? '')
 }
 
+function officialToyInvite(value: string): URL | undefined {
+  try {
+    const url = new URL(value.trim())
+    if (url.origin === 'https://www.bilibili.com' && /^\/toy\/[^/]+(?:\/|$)/.test(url.pathname)) return url
+  } catch { /* It can be a room code instead of a URL. */ }
+}
+
+export function readBiliToyRoomInput(value: string): string {
+  return normalizeBiliToyRoomCode(value) || inviteRoomCode(officialToyInvite(value)?.search ?? '')
+}
+
+const roomInvitePath = (roomCode: string) => `index.html?room=${encodeURIComponent(roomCode)}`
+
 const safeAreaEdges = ['top', 'right', 'bottom', 'left'] as const
 type SafeArea = Record<typeof safeAreaEdges[number], number>
 
@@ -27,6 +40,7 @@ export type BiliToySeatProfiles = ReadonlyArray<BiliToyPlayerProfile | null>
 
 interface ToySdk {
   share?(options: { path: string }): Promise<void>
+  getQrCode?(options: { path: string }): Promise<{ url: string }>
   getUserProfile?(): Promise<BiliToyPlayerProfile>
   getContainerState?(): Promise<ToyContainerState>
   onContainerChange?(listener: (state: ToyContainerState) => void): () => void
@@ -99,9 +113,21 @@ export async function shareBiliToyRoom(roomCode: string): Promise<boolean> {
   const toy = toySdk()
   if (!isBiliToy || !toy?.share) return false
   try {
-    await toy.share({ path: `index.html?room=${encodeURIComponent(roomCode)}` })
+    await toy.share({ path: roomInvitePath(roomCode) })
     return true
   } catch {
     return false
+  }
+}
+
+export async function getBiliToyRoomInviteLink(roomCode: string): Promise<string> {
+  const toy = toySdk()
+  if (!isBiliToy || !toy?.getQrCode) return ''
+  try {
+    const { url } = await toy.getQrCode({ path: roomInvitePath(roomCode) })
+    const link = officialToyInvite(url)
+    return link && inviteRoomCode(link.search) === roomCode ? link.href : ''
+  } catch {
+    return ''
   }
 }

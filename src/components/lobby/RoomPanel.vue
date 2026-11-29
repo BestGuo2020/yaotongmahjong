@@ -42,7 +42,6 @@ interface Props {
   matchStarting: boolean
   copied: boolean
   bilitoy?: boolean
-  shareNotice?: string
   leaving: boolean
   closing: boolean
   matchName: string
@@ -157,7 +156,6 @@ function startPayload() {
       <button class="text-button" data-action-role="light" type="button" @click="$emit('share')">邀请好友</button>
       <button class="text-button" data-action-role="light" type="button" @click="$emit('copy')">复制房间码</button>
     </div>
-    <p v-if="shareNotice" class="room-limit-note" role="status">{{ shareNotice }}</p>
     <div class="room-game-config"><b>{{ matchName }}</b><span>·</span><b>{{ ruleName }}</b></div>
     <p v-if="effectiveLlmEnabled" class="room-llm-note on">
       <img :src="robotIconUrl" alt="" aria-hidden="true">空位由大模型代打

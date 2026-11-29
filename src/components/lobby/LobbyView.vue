@@ -16,7 +16,7 @@ import type { LlmSeatRequest, RoomMeta, RoomSeatState } from '../../game/online/
 import type { SeatLlmReservation } from './roomSeatLlm'
 import type { StoredSession } from '../../game/online/session/remoteSessionStore'
 import { YAOTONG_MODES, type YaotongMode } from '../../game/variants/yaotong/mode'
-import { normalizeBiliToyRoomCode, type BiliToySeatProfiles } from '../../platform/bilitoy'
+import { readBiliToyRoomInput, type BiliToySeatProfiles } from '../../platform/bilitoy'
 
 interface Props {
   gameMode: GameMode
@@ -51,7 +51,6 @@ interface Props {
   wakuAuthLoading: boolean
   wakuAuthError: string
   bilitoy?: boolean
-  shareNotice?: string
 }
 
 const props = defineProps<Props>()
@@ -84,7 +83,9 @@ const emit = defineEmits<{
 type DialogName = 'create' | 'join' | 'match' | 'mode' | 'character' | null
 const dialog = ref<DialogName>(props.bilitoy && props.joinCode ? 'join' : null)
 const canUseRooms = computed(() => props.bilitoy || (props.wakuAuthenticated && Boolean(props.nicknameInput.trim())))
-const canJoin = computed(() => props.bilitoy ? Boolean(normalizeBiliToyRoomCode(props.joinCode)) : Boolean(props.joinCode.trim()))
+const canJoin = computed(() => props.bilitoy ? Boolean(readBiliToyRoomInput(props.joinCode)) : Boolean(props.joinCode.trim()))
+const joinInput = ref<HTMLInputElement>()
+const pasteNotice = ref('')
 const pickerReturn = ref<'create' | null>(null)
 const remoteLlmEnabled = ref(false)
 const canEnableLlm = computed(() => props.roomMeta?.llmAvailable === true)
@@ -141,6 +142,38 @@ function confirmJoin() {
   if (!canJoin.value) return
   dialog.value = null
   emit('joinRoom')
+}
+
+function onJoinInput(event: Event) {
+  const value = (event.target as HTMLInputElement).value
+  pasteNotice.value = ''
+  emit('update:joinCode', props.bilitoy ? value : value.toUpperCase())
+}
+
+function onJoinPaste(event: ClipboardEvent) {
+  if (!props.bilitoy) return
+  const code = readBiliToyRoomInput(event.clipboardData?.getData('text/plain') ?? '')
+  if (!code) return
+  event.preventDefault()
+  pasteNotice.value = ''
+  emit('update:joinCode', code)
+}
+
+async function pasteJoinInput() {
+  try {
+    const code = readBiliToyRoomInput(await navigator.clipboard.readText())
+    if (dialog.value !== 'join') return
+    if (code) {
+      pasteNotice.value = ''
+      emit('update:joinCode', code)
+    } else {
+      pasteNotice.value = '剪贴板里没有可用的房间码或 B 站邀请链接。'
+    }
+  } catch {
+    if (dialog.value !== 'join') return
+    joinInput.value?.focus()
+    pasteNotice.value = '请在输入框内按 Ctrl+V，或长按选择粘贴。'
+  }
 }
 
 function closeDialog() {
@@ -228,7 +261,7 @@ function toggleWakuDemoAuth() {
             </button>
             <button class="remote-join-btn" data-action-role="primary" data-testid="lobby-join"
               :disabled="!canUseRooms || sessionStatus === 'joining'"
-              @click="dialog = 'join'">
+              @click="pasteNotice = ''; dialog = 'join'">
               {{ sessionStatus === 'joining' ? '加入中…' : '加入房间' }}
             </button>
           </div>
@@ -256,7 +289,6 @@ function toggleWakuDemoAuth() {
             :match-starting="matchStarting"
             :copied="copied"
             :bilitoy="bilitoy"
-            :share-notice="shareNotice"
             :leaving="leaving"
             :closing="closing"
             :match-name="matchOption.name"
@@ -317,16 +349,19 @@ function toggleWakuDemoAuth() {
 
       <template v-else-if="dialog === 'join'">
         <label class="join-dialog-field">
-          <span>房间码</span>
-          <input :value="joinCode" :maxlength="bilitoy ? 64 : 6" autofocus placeholder="输入 6 位房间码"
+          <span>{{ bilitoy ? '房间码或邀请链接' : '房间码' }}</span>
+          <input ref="joinInput" :value="joinCode" :maxlength="bilitoy ? 2048 : 6"
+            :placeholder="bilitoy ? '输入房间码或粘贴 B 站邀请链接' : '输入 6 位房间码'" autocomplete="off"
             data-testid="lobby-join-code"
-            @input="$emit('update:joinCode', ($event.target as HTMLInputElement).value.toUpperCase())"
+            @input="onJoinInput" @paste="onJoinPaste"
             @keyup.enter="confirmJoin" />
         </label>
-        <p v-if="bilitoy && joinCode.trim() && !canJoin" class="dialog-hint" role="status">请输入房主给你的 6 位房间码。</p>
+        <p v-if="pasteNotice" class="dialog-hint" role="status">{{ pasteNotice }}</p>
+        <p v-else-if="bilitoy && joinCode.trim() && !canJoin" class="dialog-hint" role="status">请输入有效房间码或 B 站邀请链接。</p>
         <p v-else class="dialog-hint">{{ bilitoy ? '请在房主开局前加入。' : '场次和规则玩法由房主设置，加入后可查看。' }}</p>
         <div class="dialog-actions">
           <button class="secondary" type="button" data-action-role="light" @click="dialog = null">取消</button>
+          <button v-if="bilitoy" class="secondary" type="button" data-action-role="light" @click="pasteJoinInput">粘贴</button>
           <button class="primary" type="button" data-action-role="primary"
             data-testid="lobby-join-confirm"
             :disabled="!(bilitoy || wakuAuthenticated) || !canJoin || sessionStatus === 'joining'"

@@ -27,7 +27,10 @@ import { cancelLocalLlmAudioPlayback } from './game/core/presentation/llmAudioBu
 import type { GameMode } from './game/core/contracts/activeGamePort'
 import type { TileType } from './game/core/contracts/types'
 import { useWakuDemoAuth } from './game/online/session/useWakuDemoAuth'
-import { inviteRoomCode, isBiliToy, normalizeBiliToyRoomCode, requestBiliToyPlayerProfile, shareBiliToyRoom, type BiliToyPlayerProfile } from './platform/bilitoy'
+import {
+  getBiliToyRoomInviteLink, inviteRoomCode, isBiliToy, readBiliToyRoomInput,
+  requestBiliToyPlayerProfile, shareBiliToyRoom, type BiliToyPlayerProfile,
+} from './platform/bilitoy'
 import { biliToyProfileError } from './platform/bilitoyProfile'
 import { useRoomAvailability } from './game/online/session/useRoomAvailability'
 import { useRemoteContinueCountdown } from './game/online/presentation/useRemoteContinueCountdown'
@@ -193,8 +196,14 @@ const pendingRemoteLogin = ref(false)
 const nicknameInput = ref('')
 const joinCode = ref(initialInvite)
 const copied = ref(false)
-const shareNotice = ref('')
-watch(online.roomId, () => { shareNotice.value = '' })
+const inviteCopy = shallowRef<{ kind: 'link' | 'code'; text: string }>()
+const inviteField = ref<HTMLInputElement>()
+const inviteCopyNotice = ref('')
+let sharingRoomId = ''
+watch(online.roomId, () => {
+  inviteCopy.value = undefined
+  copied.value = false
+})
 const leaving = ref(false)
 const closing = ref(false)
 const matchStarting = ref(false)
@@ -380,7 +389,6 @@ async function confirmRemoteConsent() {
     const profile = await requestBiliToyPlayerProfile()
     if (biliToyRoomIntent.value !== enter) return
     biliToyRoomProfile.value = profile
-    biliToyRoomAccessGranted.value = true
   } catch (error) {
     if (biliToyRoomIntent.value === enter) biliToyConsentError.value = biliToyProfileError(error)
     return
@@ -389,7 +397,8 @@ async function confirmRemoteConsent() {
   }
   biliToyRoomIntent.value = undefined
   await enter()
-  if (!online.roomId.value) biliToyRoomProfile.value = undefined
+  if (online.roomId.value) biliToyRoomAccessGranted.value = true
+  else biliToyRoomProfile.value = undefined
 }
 
 function createRemoteRoom(llmEnabled: boolean) {
@@ -403,7 +412,7 @@ function createRemoteRoom(llmEnabled: boolean) {
 }
 
 function joinRemoteRoom() {
-  const code = isBiliToy ? normalizeBiliToyRoomCode(joinCode.value) : joinCode.value.trim().toUpperCase()
+  const code = isBiliToy ? readBiliToyRoomInput(joinCode.value) : joinCode.value.trim().toUpperCase()
   if (code.length !== 6) return
   withRemoteConsent(async () => {
     await online.joinRoom(code, nicknameInput.value.trim() || '玩家', animeCharacterId.value)
@@ -465,10 +474,13 @@ async function copyRoomId() {
     if (!navigator.clipboard) throw new Error('clipboard_unavailable')
     await navigator.clipboard.writeText(text)
   } catch {
-    if (isBiliToy) shareNotice.value = `请手动分享房间码 ${text}`
+    if (isBiliToy && online.roomId.value === text) {
+      inviteCopyNotice.value = ''
+      inviteCopy.value = { kind: 'code', text }
+    }
     return
   }
-  shareNotice.value = ''
+  if (online.roomId.value !== text) return
   copied.value = true
   if (copiedTimer !== null) clearTimeout(copiedTimer)
   copiedTimer = setTimeout(() => { copied.value = false }, 1500)
@@ -476,10 +488,32 @@ async function copyRoomId() {
 
 async function shareRoom() {
   const roomId = online.roomId.value
-  if (!roomId) return
-  if (!await shareBiliToyRoom(roomId) && online.roomId.value === roomId) {
-    await copyRoomId()
-    if (copied.value) shareNotice.value = '房间码已复制，可以发给好友'
+  if (!roomId || sharingRoomId === roomId) return
+  sharingRoomId = roomId
+  try {
+    if (await shareBiliToyRoom(roomId) || online.roomId.value !== roomId) return
+    const link = await getBiliToyRoomInviteLink(roomId)
+    if (online.roomId.value === roomId) {
+      inviteCopyNotice.value = ''
+      inviteCopy.value = link ? { kind: 'link', text: link } : { kind: 'code', text: roomId }
+    }
+  } finally {
+    if (sharingRoomId === roomId) sharingRoomId = ''
+  }
+}
+
+async function copyInviteText() {
+  const invite = inviteCopy.value
+  if (!invite) return
+  try {
+    if (!navigator.clipboard) throw new Error('clipboard_unavailable')
+    await navigator.clipboard.writeText(invite.text)
+    if (inviteCopy.value === invite) inviteCopyNotice.value = '已复制'
+  } catch {
+    if (inviteCopy.value !== invite) return
+    inviteField.value?.focus()
+    inviteField.value?.select()
+    inviteCopyNotice.value = '已选中文本，请按 Ctrl+C 或长按后选择复制。'
   }
 }
 
@@ -635,7 +669,6 @@ function changeTableTheme(theme: TableThemeName) {
         :all-occupied-ready="allOccupiedReady"
         :match-starting="matchStarting"
         :copied="copied"
-        :share-notice="shareNotice"
         :leaving="leaving"
         :closing="closing"
         :waku-authenticated="wakuAuth.authenticated.value"
@@ -661,6 +694,21 @@ function changeTableTheme(theme: TableThemeName) {
         @waku-login="wakuAuth.login"
         @waku-logout="wakuAuth.logout"
       />
+      <LobbyDialog v-if="inviteCopy" title="邀请好友" :theme-name="tableThemeName"
+        @close="inviteCopy = undefined">
+        <label class="join-dialog-field">
+          <span>{{ inviteCopy.kind === 'link' ? 'B 站站内邀请链接' : '房间码' }}</span>
+          <input ref="inviteField" :value="inviteCopy.text" readonly
+            @focus="($event.currentTarget as HTMLInputElement).select()" />
+        </label>
+        <p class="dialog-hint" role="status">{{ inviteCopyNotice || (inviteCopy.kind === 'link'
+          ? '好友打开链接即可进入加房页。' : '好友可以在联机对战里输入房间码。') }}</p>
+        <div class="dialog-actions">
+          <button class="primary" type="button" data-action-role="primary" @click="copyInviteText">
+            {{ inviteCopy.kind === 'link' ? '复制邀请链接' : '复制房间码' }}
+          </button>
+        </div>
+      </LobbyDialog>
       <LobbyDialog v-if="biliToyRoomIntent" title="联机资料授权" :theme-name="tableThemeName"
         @close="biliToyRoomIntent = undefined">
         <p>联机时，游戏会从 B 站获取你的头像和昵称，经游戏服务器展示给当前房间的同桌。离开房间后停止展示。</p>

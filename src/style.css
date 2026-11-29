@@ -774,6 +774,7 @@ button { font: inherit; }
 .join-dialog-field { display: grid; gap: 8px; }
 .join-dialog-field span { color: #cfc3a5; font-size: 13px; letter-spacing: .1em; }
 .join-dialog-field input { width: 100%; padding: 13px 16px; border: 1px solid rgba(211,174,87,.35); border-radius: 7px; background: rgba(2,14,10,.72); color: #f1e7cd; font-size: 18px; letter-spacing: .28em; text-align: center; outline: none; text-transform: uppercase; }
+.join-dialog-field input { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 .join-dialog-field input:focus { border-color: #d5ab54; box-shadow: 0 0 0 2px rgba(213,171,84,.12); }
 .dialog-hint { margin: 9px 0 0; color: #81958a; font-size: 11px; }
 
