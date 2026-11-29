@@ -110,7 +110,6 @@ const localSource = useYaotongGame()
 const initialInvite = isBiliToy ? inviteRoomCode(window.location.search) : ''
 const gameMode = ref<GameMode>(initialInvite ? 'remote' : 'local')
 const biliToyRoomProfile = shallowRef<BiliToyPlayerProfile>()
-const biliToyRoomAccessGranted = ref(false)
 const biliToyRoomIntent = shallowRef<() => Promise<void>>()
 const biliToyConsentPending = ref(false)
 const biliToyConsentError = ref('')
@@ -190,8 +189,7 @@ const replay = useReplayRecorder({ meta: () => ({
   rulesetId: 'yaotong', rulesetName: '幺筒麻将', themeName: tableThemeName.value,
   humanSeat: 0, yaotongMode: yaotongGame.local.mode.value,
 }) })
-const roomAvailabilityMode = computed(() => isBiliToy && !biliToyRoomAccessGranted.value ? 'local' : gameMode.value)
-const { roomMeta } = useRoomAvailability(roomAvailabilityMode, online.roomId, 'yaotong')
+const { roomMeta } = useRoomAvailability(gameMode, online.roomId, 'yaotong')
 const wakuAuth = useWakuDemoAuth(!isBiliToy)
 const pendingRemoteLogin = ref(false)
 const nicknameInput = ref('')
@@ -398,8 +396,7 @@ async function confirmRemoteConsent() {
   }
   biliToyRoomIntent.value = undefined
   await enter()
-  if (online.roomId.value) biliToyRoomAccessGranted.value = true
-  else biliToyRoomProfile.value = undefined
+  if (!online.roomId.value) biliToyRoomProfile.value = undefined
 }
 
 function createRemoteRoom(llmEnabled: boolean) {
