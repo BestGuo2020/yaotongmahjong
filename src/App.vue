@@ -27,7 +27,7 @@ import { cancelLocalLlmAudioPlayback } from './game/core/presentation/llmAudioBu
 import type { GameMode } from './game/core/contracts/activeGamePort'
 import type { TileType } from './game/core/contracts/types'
 import { useWakuDemoAuth } from './game/online/session/useWakuDemoAuth'
-import { inviteRoomCode, isBiliToy, requestBiliToyPlayerProfile, shareBiliToyRoom, type BiliToyPlayerProfile } from './platform/bilitoy'
+import { inviteRoomCode, isBiliToy, normalizeBiliToyRoomCode, requestBiliToyPlayerProfile, shareBiliToyRoom, type BiliToyPlayerProfile } from './platform/bilitoy'
 import { biliToyProfileError } from './platform/bilitoyProfile'
 import { useRoomAvailability } from './game/online/session/useRoomAvailability'
 import { useRemoteContinueCountdown } from './game/online/presentation/useRemoteContinueCountdown'
@@ -106,6 +106,7 @@ const localSource = useYaotongGame()
 const initialInvite = isBiliToy ? inviteRoomCode(window.location.search) : ''
 const gameMode = ref<GameMode>(initialInvite ? 'remote' : 'local')
 const biliToyRoomProfile = shallowRef<BiliToyPlayerProfile>()
+const biliToyRoomAccessGranted = ref(false)
 const biliToyRoomIntent = shallowRef<() => Promise<void>>()
 const biliToyConsentPending = ref(false)
 const biliToyConsentError = ref('')
@@ -185,7 +186,7 @@ const replay = useReplayRecorder({ meta: () => ({
   rulesetId: 'yaotong', rulesetName: '幺筒麻将', themeName: tableThemeName.value,
   humanSeat: 0, yaotongMode: yaotongGame.local.mode.value,
 }) })
-const roomAvailabilityMode = computed(() => isBiliToy && !biliToyRoomProfile.value ? 'local' : gameMode.value)
+const roomAvailabilityMode = computed(() => isBiliToy && !biliToyRoomAccessGranted.value ? 'local' : gameMode.value)
 const { roomMeta } = useRoomAvailability(roomAvailabilityMode, online.roomId, 'yaotong')
 const wakuAuth = useWakuDemoAuth(!isBiliToy)
 const pendingRemoteLogin = ref(false)
@@ -230,6 +231,10 @@ const continueCountdown = useRemoteContinueCountdown({
 })
 // GamePort.players 是 getter；开局时才生成座位，必须保持响应式读取。
 const players = computed(() => yaotongGame.players)
+const settlementPlayers = computed(() => tableProfiles.value ? players.value.map((player) => {
+  const nickname = tableProfiles.value?.[player.seat]?.nickname
+  return nickname ? { ...player, name: nickname } : player
+}) : players.value)
 const allOccupiedReady = computed(() => {
   const seats = online.roomSeats.value
   return seats.some(Boolean) && seats.every((seat) => !seat || seat.ready)
@@ -375,6 +380,7 @@ async function confirmRemoteConsent() {
     const profile = await requestBiliToyPlayerProfile()
     if (biliToyRoomIntent.value !== enter) return
     biliToyRoomProfile.value = profile
+    biliToyRoomAccessGranted.value = true
   } catch (error) {
     if (biliToyRoomIntent.value === enter) biliToyConsentError.value = biliToyProfileError(error)
     return
@@ -397,7 +403,7 @@ function createRemoteRoom(llmEnabled: boolean) {
 }
 
 function joinRemoteRoom() {
-  const code = joinCode.value.trim().toUpperCase()
+  const code = isBiliToy ? normalizeBiliToyRoomCode(joinCode.value) : joinCode.value.trim().toUpperCase()
   if (code.length !== 6) return
   withRemoteConsent(async () => {
     await online.joinRoom(code, nicknameInput.value.trim() || '玩家', animeCharacterId.value)
@@ -677,6 +683,7 @@ function changeTableTheme(theme: TableThemeName) {
         :continue-countdown="continueCountdown"
         :match-name="matchName"
         :standings="standings"
+        :room-profiles="tableProfiles"
         :player-id="gameMode === 'remote' ? online.playerId.value : ''"
         :human-seats="[0]"
         :joker-tiles="jokerTiles"
@@ -685,10 +692,11 @@ function changeTableTheme(theme: TableThemeName) {
         @return-to-lobby="returnToLobby"
       >
         <template v-if="yaotongGame.local.state.value?.result" #overview>
-          <YaotongRoundOverview :state="yaotongGame.local.state.value" :theme-name="tableThemeName" />
+          <YaotongRoundOverview :state="yaotongGame.local.state.value" :players="settlementPlayers" :theme-name="tableThemeName" />
         </template>
         <template v-if="yaotongGame.local.state.value?.result" #summary>
-          <YaotongLedger :state="yaotongGame.local.state.value" :players="players" :theme-name="tableThemeName" />
+          <YaotongLedger :state="yaotongGame.local.state.value" :players="settlementPlayers"
+            :room-profiles="tableProfiles" :theme-name="tableThemeName" />
         </template>
       </SettlementOverlay>
 

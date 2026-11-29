@@ -16,7 +16,7 @@ import type { LlmSeatRequest, RoomMeta, RoomSeatState } from '../../game/online/
 import type { SeatLlmReservation } from './roomSeatLlm'
 import type { StoredSession } from '../../game/online/session/remoteSessionStore'
 import { YAOTONG_MODES, type YaotongMode } from '../../game/variants/yaotong/mode'
-import type { BiliToySeatProfiles } from '../../platform/bilitoy'
+import { normalizeBiliToyRoomCode, type BiliToySeatProfiles } from '../../platform/bilitoy'
 
 interface Props {
   gameMode: GameMode
@@ -84,6 +84,7 @@ const emit = defineEmits<{
 type DialogName = 'create' | 'join' | 'match' | 'mode' | 'character' | null
 const dialog = ref<DialogName>(props.bilitoy && props.joinCode ? 'join' : null)
 const canUseRooms = computed(() => props.bilitoy || (props.wakuAuthenticated && Boolean(props.nicknameInput.trim())))
+const canJoin = computed(() => props.bilitoy ? Boolean(normalizeBiliToyRoomCode(props.joinCode)) : Boolean(props.joinCode.trim()))
 const pickerReturn = ref<'create' | null>(null)
 const remoteLlmEnabled = ref(false)
 const canEnableLlm = computed(() => props.roomMeta?.llmAvailable === true)
@@ -137,6 +138,7 @@ function confirmCreate() {
 }
 
 function confirmJoin() {
+  if (!canJoin.value) return
   dialog.value = null
   emit('joinRoom')
 }
@@ -316,17 +318,18 @@ function toggleWakuDemoAuth() {
       <template v-else-if="dialog === 'join'">
         <label class="join-dialog-field">
           <span>房间码</span>
-          <input :value="joinCode" maxlength="6" autofocus placeholder="输入 6 位房间码"
+          <input :value="joinCode" :maxlength="bilitoy ? 64 : 6" autofocus placeholder="输入 6 位房间码"
             data-testid="lobby-join-code"
             @input="$emit('update:joinCode', ($event.target as HTMLInputElement).value.toUpperCase())"
-            @keyup.enter="joinCode.trim() && confirmJoin()" />
+            @keyup.enter="confirmJoin" />
         </label>
-        <p class="dialog-hint">场次和规则玩法由房主设置，加入后可查看。</p>
+        <p v-if="bilitoy && joinCode.trim() && !canJoin" class="dialog-hint" role="status">请输入房主给你的 6 位房间码。</p>
+        <p v-else class="dialog-hint">{{ bilitoy ? '请在房主开局前加入。' : '场次和规则玩法由房主设置，加入后可查看。' }}</p>
         <div class="dialog-actions">
           <button class="secondary" type="button" data-action-role="light" @click="dialog = null">取消</button>
           <button class="primary" type="button" data-action-role="primary"
             data-testid="lobby-join-confirm"
-            :disabled="!(bilitoy || wakuAuthenticated) || !joinCode.trim() || sessionStatus === 'joining'"
+            :disabled="!(bilitoy || wakuAuthenticated) || !canJoin || sessionStatus === 'joining'"
             @click="confirmJoin">确认加入</button>
         </div>
       </template>

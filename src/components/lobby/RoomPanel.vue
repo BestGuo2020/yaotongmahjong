@@ -153,8 +153,10 @@ function startPayload() {
       <strong data-testid="room-code">{{ roomId }}</strong>
       <span class="room-code-copied" :class="{ visible: copied }" aria-live="polite">已复制</span>
     </div>
-    <button v-if="bilitoy" class="text-button" data-action-role="light" type="button"
-      @click="$emit('share')">邀请好友</button>
+    <div v-if="bilitoy" class="room-invite-actions">
+      <button class="text-button" data-action-role="light" type="button" @click="$emit('share')">邀请好友</button>
+      <button class="text-button" data-action-role="light" type="button" @click="$emit('copy')">复制房间码</button>
+    </div>
     <p v-if="shareNotice" class="room-limit-note" role="status">{{ shareNotice }}</p>
     <div class="room-game-config"><b>{{ matchName }}</b><span>·</span><b>{{ ruleName }}</b></div>
     <p v-if="effectiveLlmEnabled" class="room-llm-note on">
@@ -266,6 +268,7 @@ function startPayload() {
 </template>
 
 <style scoped>
+.room-invite-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
 .room-seat-avatar { width: 20px; height: 20px; border-radius: 4px; object-fit: cover; flex-shrink: 0; }
 .room-away-note {
   margin: 0 0 8px;

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import type { GamePlayer } from '../../game/core/contracts/types'
 import type { TableThemeName } from '../table/three/tableTheme'
 import { animeAvatarForPlayer } from '../../game/core/presentation/animeAvatarPresentation'
 import { displayImageSrc } from '../../game/core/presentation/imagePreload'
+import type { BiliToySeatProfiles } from '../../platform/bilitoy'
 import {
   giftAwards,
   giftPayments,
@@ -18,6 +19,7 @@ import type { Account, Transfer } from '../../game/variants/yaotong/types'
 const props = defineProps<{
   transfers: Transfer[]
   players: GamePlayer[]
+  roomProfiles?: BiliToySeatProfiles
   themeName?: TableThemeName
   handNumber: number
   burnedSeats?: number[]
@@ -86,8 +88,17 @@ function path(from: number, to: number) {
     down = a.y < b.y
   return `M ${a.x} ${a.y + (down ? 23 : -23)} Q ${(a.x + b.x) / 2} 85 ${b.x} ${b.y + (down ? -23 : 23)}`
 }
-const avatar = (player: GamePlayer) =>
-  displayImageSrc(props.themeName === 'llmAnime' ? animeAvatarForPlayer(player) : player.avatar)
+const failedProfileAvatars = reactive(new Set<string>())
+function avatar(player: GamePlayer) {
+  const profileAvatar = props.roomProfiles?.[player.seat]?.avatar
+  if (profileAvatar && !failedProfileAvatars.has(profileAvatar)) return displayImageSrc(profileAvatar)
+  return displayImageSrc(props.themeName === 'llmAnime' ? animeAvatarForPlayer(player) : player.avatar)
+}
+
+function onAvatarError(player: GamePlayer) {
+  const profileAvatar = props.roomProfiles?.[player.seat]?.avatar
+  if (profileAvatar) failedProfileAvatars.add(profileAvatar)
+}
 const label = (from: number, to: number, amount: number) =>
   `${props.players[from].name}向${props.players[to].name}${mode.value === 'responsibility' ? '支付幺筒责任款' : mode.value === 'kill' ? '额外支付杀报款' : mode.value === 'gift' ? '支付见面礼' : '净付'}${amount}分`
 </script>
@@ -211,6 +222,7 @@ const label = (from: number, to: number, amount: number) =>
         <circle r="22" />
         <image
           :href="avatar(p)"
+          @error="onAvatarError(p)"
           x="-20"
           y="-20"
           width="40"

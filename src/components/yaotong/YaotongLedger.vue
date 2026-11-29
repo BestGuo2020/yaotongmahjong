@@ -8,9 +8,10 @@ import type { Account, GameState, Transfer } from '../../game/variants/yaotong/t
 import { toSharedTile } from '../../game/variants/yaotong/useYaotongPort'
 import { formatYaotongPatternLabel } from '../../game/variants/yaotong/presentation'
 import type { TableThemeName } from '../table/three/tableTheme'
+import type { BiliToySeatProfiles } from '../../platform/bilitoy'
 import { handScoreFormula, yaoUsageText } from './huScoreBreakdown'
 import { YAO } from '../../game/variants/yaotong/tiles'
-const props = defineProps<{ state: GameState; players: GamePlayer[]; themeName?: TableThemeName }>()
+const props = defineProps<{ state: GameState; players: GamePlayer[]; roomProfiles?: BiliToySeatProfiles; themeName?: TableThemeName }>()
 const result = computed(() => props.state.result!)
 const detailOpen = ref(false)
 const selectedSeat = ref(0)
@@ -40,7 +41,7 @@ function inspect(value: { from: number; to: number; account?: Account }) {
 </script>
 <template>
   <section class="yaotong-ledger">
-    <p v-if="result.kind === 'penalty'">{{ state.players[result.offender!].name }} · {{ result.reason }}</p>
+    <p v-if="result.kind === 'penalty'">{{ players[result.offender!].name }} · {{ result.reason }}</p>
     <b v-if="state.dice[0] === state.dice[1]" class="settlement-double" title="全部适用分数已乘2">同点 ×2</b>
     <div v-if="result.indicator !== null" class="yaotong-flip">
       <span>指示牌</span
@@ -60,6 +61,7 @@ function inspect(value: { from: number; to: number; account?: Account }) {
     <YaotongPaymentMap
       :transfers="result.transfers"
       :players="players"
+      :room-profiles="roomProfiles"
       :theme-name="themeName"
       :hand-number="state.handNumber"
       :burned-seats="
@@ -82,7 +84,7 @@ function inspect(value: { from: number; to: number; account?: Account }) {
           </thead>
           <tbody>
             <tr v-for="(entry, i) in entries" :key="i">
-              <td>{{ state.players[entry.from].name }} → {{ state.players[entry.to].name }}</td>
+              <td>{{ players[entry.from].name }} → {{ players[entry.to].name }}</td>
               <td>
                 {{ entry.account }}<small>{{ entry.account === '胡牌分' && result.values[entry.to] ? handScoreFormula(result.values[entry.to]!) : formatYaotongPatternLabel(entry.reason) }}</small>
                 <small v-if="entry.account === '胡牌分' && result.values[entry.to]" class="yaotong-yao-use">{{ yaoUsageText(result.values[entry.to], state.players[entry.to].hand, result.tile === YAO) }}</small>

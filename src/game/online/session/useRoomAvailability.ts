@@ -7,10 +7,13 @@ import { getRoomMeta, type RoomMeta } from '../api/roomApi'
 export function useRoomAvailability(gameMode: Ref<GameMode>, roomId: Ref<string>, rulesetId?: RuleVariant) {
   const roomMeta = ref<RoomMeta | null>(null)
   let pollingTimer: number | null = null
+  let refreshVersion = 0
 
   async function refresh() {
+    const version = ++refreshVersion
     try {
-      roomMeta.value = await getRoomMeta(rulesetId)
+      const meta = await getRoomMeta(rulesetId)
+      if (version === refreshVersion) roomMeta.value = meta
     } catch {
       // 网络抖动时保留上一次容量，大厅不因辅助查询失败而报错。
     }
@@ -28,17 +31,22 @@ export function useRoomAvailability(gameMode: Ref<GameMode>, roomId: Ref<string>
   watch(() => (roomMeta.value?.llmProviders ?? []).map((provider) => provider.avatar),
     (avatars) => { void materializeImages(avatars) }, { immediate: true })
 
-  watch([gameMode, roomId], ([mode]) => {
+  watch([gameMode, roomId], ([mode, currentRoom], [, previousRoom]) => {
     // 房间面板同样需要提供商列表：刷新或重进房间时，不能只依赖进入大厅时的旧元数据。
     if (mode === 'remote') {
+      if (previousRoom && !currentRoom) roomMeta.value = null
       void refresh()
       if (pollingTimer == null) pollingTimer = window.setInterval(refresh, 5000)
     } else {
+      refreshVersion += 1
       stopPolling()
     }
   }, { immediate: true })
 
-  onUnmounted(stopPolling)
+  onUnmounted(() => {
+    refreshVersion += 1
+    stopPolling()
+  })
 
   return { roomMeta, refresh }
 }

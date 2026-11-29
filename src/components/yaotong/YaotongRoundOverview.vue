@@ -2,12 +2,14 @@
 import { computed } from 'vue'
 import MahjongTile from '../MahjongTile.vue'
 import type { TableThemeName } from '../table/three/tableTheme'
+import type { GamePlayer } from '../../game/core/contracts/types'
 import type { Account, GameState } from '../../game/variants/yaotong/types'
 import { toSharedTile } from '../../game/variants/yaotong/useYaotongPort'
 import { huScoreBreakdown, yaoUsageText } from './huScoreBreakdown'
 import { YAO } from '../../game/variants/yaotong/tiles'
 
-const props = defineProps<{ state: GameState; themeName?: TableThemeName }>()
+const props = defineProps<{ state: GameState; players?: GamePlayer[]; themeName?: TableThemeName }>()
+const playerName = (seat: number) => props.players?.[seat]?.name ?? props.state.players[seat].name
 const result = computed(() => props.state.result!)
 // The local human is seat 0. Every amount is their net income, including dice doubling.
 const delta = computed(() => result.value.deltas[0])
@@ -41,7 +43,7 @@ const signed = (amount: number) => `${amount > 0 ? '+' : amount < 0 ? '−' : ''
         <b :class="{ positive: item.amount > 0, negative: item.amount < 0 }">{{ signed(item.amount) }}</b>
         <template v-if="item.account === '胡牌分'">
           <small v-for="part in huParts" :key="part.winner" class="hu-score-parts">
-            <template v-if="huParts.length > 1">{{ state.players[part.winner].name }}：</template>{{ part.formula }}<template v-if="huParts.length > 1"> = {{ signed(part.amount) }}分</template>
+            <template v-if="huParts.length > 1">{{ playerName(part.winner) }}：</template>{{ part.formula }}<template v-if="huParts.length > 1"> = {{ signed(part.amount) }}分</template>
           </small>
         </template>
       </span>
@@ -59,7 +61,7 @@ const signed = (amount: number) => `${amount > 0 ? '+' : amount < 0 ? '−' : ''
     </div>
     <ul v-if="result.winners.length" class="winning-hand-uses" aria-label="最终采用的胡牌方案">
       <li v-for="winner in result.winners" :key="winner">
-        <b>{{ state.players[winner].name }}：{{ result.values[winner].patterns.map(p => p.name).join('＋') || '鸡胡' }}</b>
+        <b>{{ playerName(winner) }}：{{ result.values[winner].patterns.map(p => p.name).join('＋') || '鸡胡' }}</b>
         <span>{{ yaoUsageText(result.values[winner], state.players[winner].hand, result.tile === YAO) }}</span>
       </li>
     </ul>

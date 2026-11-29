@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, useId, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, shallowRef, useId, watch } from 'vue'
 import MahjongTile from '../MahjongTile.vue'
 import { isHorseForSeat } from '../../game/core/rules/tiles'
 import { defaultAvatarForSeat } from '../../game/core/presentation/avatar'
@@ -10,6 +10,7 @@ import type { TableThemeName } from '../table/three/tableTheme'
 import { animeAvatarForPlayer } from '../../game/core/presentation/animeAvatarPresentation'
 import { displayImageSrc } from '../../game/core/presentation/imagePreload'
 import { animeCharacterAccent } from '../../game/core/presentation/animeCharacterPalette'
+import type { BiliToySeatProfiles } from '../../platform/bilitoy'
 import {
   resolveRoundResultPresentation,
   type RoundResultPresentationKind,
@@ -28,6 +29,7 @@ interface Props {
   continueCountdown: number
   matchName: string
   standings: Standing[]
+  roomProfiles?: BiliToySeatProfiles
   playerId: string
   /** 真人座位集合：仅这些座位在多人结算页显示举报按钮（AI 补位不显示）。 */
   humanSeats?: number[]
@@ -44,19 +46,30 @@ defineEmits<{
   report: [name: string]
 }>()
 
-function onAvatarError(entry?: { avatar?: string; seat?: number; fallbackAvatar?: string }) {
-  if (!entry) return
+const failedProfileAvatars = reactive(new Set<string>())
+const displayedName = (entry: { playerIndex: number; name: string }) =>
+  props.roomProfiles?.[entry.playerIndex]?.nickname || entry.name
+
+function onAvatarError(entry: { playerIndex: number; avatar?: string; seat?: number; fallbackAvatar?: string }, event: Event) {
+  const profileAvatar = props.roomProfiles?.[entry.playerIndex]?.avatar
+  if (profileAvatar && (event.currentTarget as HTMLImageElement).getAttribute('src') === displayImageSrc(profileAvatar)) {
+    failedProfileAvatars.add(profileAvatar)
+    return
+  }
   const target = entry.fallbackAvatar ?? (entry.seat != null ? defaultAvatarForSeat(entry.seat) : '')
   if (target && entry.avatar !== target) entry.avatar = target
 }
 
-function displayedAvatar(entry?: {
+function displayedAvatar(entry: {
+  playerIndex: number
   avatar?: string
   characterId?: string
   playerKind?: 'human' | 'llm' | 'bot'
   isLlm?: boolean
 }) {
-  if (!entry?.avatar) return ''
+  const profileAvatar = props.roomProfiles?.[entry.playerIndex]?.avatar
+  if (profileAvatar && !failedProfileAvatars.has(profileAvatar)) return displayImageSrc(profileAvatar)
+  if (!entry.avatar) return ''
   // 结算名单每局重建：已物化的头像用本地 blob，避免每次重建都做一次协商校验（实测 0.5~1.9s）。
   return displayImageSrc(props.themeName === 'llmAnime'
     ? animeAvatarForPlayer({
@@ -201,9 +214,9 @@ const relativeSeat = computed<0 | 1 | 2 | 3>(() => {
           <div class="round-rankings">
             <article v-for="entry in $slots.overview ? rankedScoreChanges : result.scoreChanges" :key="entry.playerIndex" :class="{ winner: entry.playerIndex === result.winnerIndex, self: Boolean($slots.overview) && entry.playerIndex === 0 }" :style="animeEntryStyle(entry)">
               <strong class="rank-number">{{ entry.rank }}<small>位</small></strong>
-              <img :src="displayedAvatar(entry)" :alt="`${entry.name}头像`" @error="onAvatarError(entry)" />
+              <img :src="displayedAvatar(entry)" :alt="`${displayedName(entry)}头像`" @error="onAvatarError(entry, $event)" />
               <span class="player-line">
-                {{ entry.name }}
+                {{ displayedName(entry) }}
                 <i v-if="$slots.overview && entry.playerIndex === 0" class="mark self-mark">本家</i>
                 <i v-if="entry.playerIndex === dealer" class="mark dealer">庄</i>
                 <i v-if="result.draw && result.tenpai?.includes(entry.playerIndex)" class="mark tenpai">听</i>
@@ -238,10 +251,10 @@ const relativeSeat = computed<0 | 1 | 2 | 3>(() => {
           <div class="final-rankings">
             <article v-for="entry in standings" :key="entry.playerIndex" :class="[`rank-${entry.rank}`, { self: entry.playerIndex === 0 }]" :style="animeEntryStyle(entry)">
               <div class="final-rank"><b>{{ entry.rank }}</b><span>位</span></div>
-              <img :src="displayedAvatar(entry)" :alt="`${entry.name}头像`" @error="onAvatarError(entry)" />
+              <img :src="displayedAvatar(entry)" :alt="`${displayedName(entry)}头像`" @error="onAvatarError(entry, $event)" />
               <div class="final-name">
-                <strong>{{ entry.name }}</strong>
-                <small v-if="entry.playerIndex === 0 && entry.name !== '你'">你</small>
+                <strong>{{ displayedName(entry) }}</strong>
+                <small v-if="entry.playerIndex === 0 && displayedName(entry) !== '你'">你</small>
                 <button
                   v-if="gameMode === 'remote' && entry.playerIndex !== 0 && playerId && humanSeats?.includes(entry.playerIndex)"
                   class="report-link" @click="$emit('report', entry.name)"

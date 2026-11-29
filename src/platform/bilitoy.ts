@@ -1,8 +1,12 @@
 export const isBiliToy = import.meta.env.MODE === 'bilitoy'
 
+export function normalizeBiliToyRoomCode(value: string): string {
+  const cleaned = value.normalize('NFKC').toUpperCase().replace(/\s/g, '')
+  return /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(cleaned) ? cleaned : ''
+}
+
 export function inviteRoomCode(search: string): string {
-  const code = new URLSearchParams(search).get('room') ?? ''
-  return /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(code) ? code : ''
+  return normalizeBiliToyRoomCode(new URLSearchParams(search).get('room') ?? '')
 }
 
 const safeAreaEdges = ['top', 'right', 'bottom', 'left'] as const

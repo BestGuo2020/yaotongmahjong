@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { useRoomAvailability } from './useRoomAvailability'
-import { getRoomMeta } from '../api/roomApi'
+import { getRoomMeta, type RoomMeta } from '../api/roomApi'
 import type { GameMode } from '../../core/contracts/activeGamePort'
 
 vi.mock('../api/roomApi', () => ({ getRoomMeta: vi.fn() }))
@@ -37,5 +37,31 @@ describe('useRoomAvailability', () => {
     gameMode.value = 'local'
     await nextTick()
     expect(clearInterval).toHaveBeenCalledWith(1)
+  })
+
+  it('关房后刷新名额并忽略上一间房期间发出的旧响应', async () => {
+    vi.stubGlobal('window', { setInterval: vi.fn(() => 1), clearInterval: vi.fn() })
+    const occupied = { active: 1, max: 4, llmAvailable: false, llmProviders: [] }
+    const empty = { ...occupied, active: 0 }
+    let resolveOld!: (value: RoomMeta) => void
+    vi.mocked(getRoomMeta).mockResolvedValueOnce(occupied)
+      .mockImplementationOnce(() => new Promise(resolve => { resolveOld = resolve }))
+      .mockResolvedValueOnce(empty)
+
+    const gameMode = ref<GameMode>('remote')
+    const roomId = ref('ABC234')
+    const { roomMeta, refresh } = useRoomAvailability(gameMode, roomId, 'yaotong')
+    await nextTick()
+    expect(roomMeta.value?.active).toBe(1)
+
+    const old = refresh()
+    roomId.value = ''
+    await nextTick()
+    await nextTick()
+    expect(roomMeta.value?.active).toBe(0)
+
+    resolveOld(occupied)
+    await old
+    expect(roomMeta.value?.active).toBe(0)
   })
 })
