@@ -139,6 +139,7 @@ button { font: inherit; }
   --game-cqw: 1cqw;
   --game-cqh: 1cqh;
   --game-unit: min(var(--game-cqw), calc(var(--game-cqh) * 16 / 9));
+  --topbar-top: var(--safe-top);
   --topbar-height: 45px;
   --lobby-max-width: 1160px;
   --lobby-padding-left: max(14px, var(--safe-left));
@@ -243,7 +244,7 @@ button { font: inherit; }
 .top-bar {
   position: absolute;
   z-index: 20;
-  top: var(--safe-top);
+  top: var(--topbar-top, var(--safe-top));
   left: var(--safe-left);
   right: var(--safe-right);
   height: var(--topbar-height);
@@ -691,7 +692,7 @@ button { font: inherit; }
 
 .lobby { position: absolute; z-index: 50; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: radial-gradient(ellipse at 50% 46%, rgba(25,87,58,.12), transparent 36%), linear-gradient(rgba(4,18,13,.89), rgba(4,22,16,.93)); text-align: center; }
 .game-app.is-lobby .top-bar { z-index: 60; }
-.game-app.is-lobby .lobby { padding-top: calc(var(--safe-top) + var(--topbar-height)); }
+.game-app.is-lobby .lobby { padding-top: calc(var(--topbar-top) + var(--topbar-height)); }
 /* 内容超高时改为从顶部排布（可滚动到顶部），避免 justify-content:center 裁剪头部 */
 @supports (justify-content: safe center) {
   .lobby { justify-content: safe center; }
@@ -3270,7 +3271,7 @@ button { font: inherit; }
 .lobby {
   display: block;
   box-sizing: border-box;
-  padding: calc(var(--safe-top) + var(--topbar-height) + 12px) var(--lobby-padding-right) max(14px, var(--safe-bottom)) var(--lobby-padding-left);
+  padding: calc(var(--topbar-top) + var(--topbar-height) + 12px) var(--lobby-padding-right) max(14px, var(--safe-bottom)) var(--lobby-padding-left);
   text-align: initial;
   transform: none;
   inset: 0;
@@ -3278,14 +3279,14 @@ button { font: inherit; }
   overscroll-behavior: none;
 }
 
-.game-app.is-lobby .lobby { padding-top: calc(var(--safe-top) + var(--topbar-height) + 12px); }
+.game-app.is-lobby .lobby { padding-top: calc(var(--topbar-top) + var(--topbar-height) + 12px); }
 
 .lobby-layout {
   display: grid;
   align-content: start;
   gap: clamp(18px, 3cqh, 34px);
   width: min(var(--lobby-max-width), 100%);
-  height: calc(100cqh - var(--safe-top) - var(--safe-bottom) - var(--topbar-height) - 26px);
+  height: calc(100cqh - var(--topbar-top) - var(--safe-bottom) - var(--topbar-height) - 26px);
   min-height: 0;
   margin: 0 auto;
   overflow: hidden;
@@ -3365,13 +3366,13 @@ button { font: inherit; }
     --lobby-padding-right: max(7px, var(--safe-right));
   }
   .lobby,
-  .game-app.is-lobby .lobby { padding: calc(var(--safe-top) + var(--topbar-height) + 4px) var(--lobby-padding-right) max(6px, var(--safe-bottom)) var(--lobby-padding-left); }
+  .game-app.is-lobby .lobby { padding: calc(var(--topbar-top) + var(--topbar-height) + 4px) var(--lobby-padding-right) max(6px, var(--safe-bottom)) var(--lobby-padding-left); }
   .lobby-layout {
     grid-template-columns: minmax(155px, .62fr) minmax(320px, 1.38fr);
     align-content: center;
     align-items: center;
     gap: clamp(8px, 2cqw, 18px);
-    height: calc(100cqh - var(--safe-top) - var(--safe-bottom) - var(--topbar-height) - 10px);
+    height: calc(100cqh - var(--topbar-top) - var(--safe-bottom) - var(--topbar-height) - 10px);
     min-height: 0;
   }
   .lobby-actions { box-sizing: border-box; width: 100%; padding: 8px; border-radius: 10px; }
@@ -4308,52 +4309,64 @@ button { font: inherit; }
   }
 }
 
-/* 原生胶囊只影响可能伸到右上角的界面，牌桌继续占满视口。 */
+/* B 站在顶栏两端显示账号信息和原生按钮，游戏控件使用独立的顶部偏移。 */
 :root[data-bilitoy-capsule] {
   --bilitoy-capsule-height: 56px;
   --bilitoy-header-right: 128px;
-  --bilitoy-header-drop: 0px;
+}
+:root[data-bilitoy-capsule] .game-app {
+  --topbar-top: max(var(--safe-top), var(--bilitoy-safe-top, 0px), var(--bilitoy-capsule-height));
 }
 
-/* BiliToy 手机版将工具放在安全区左上侧，与右上角的原生工具分开。 */
 :root[data-bilitoy-mobile] .top-bar {
-  top: calc(var(--safe-top) + var(--bilitoy-header-drop, 0px));
-  justify-content: flex-start;
-  gap: clamp(5px, 1.2cqw, 12px);
+  gap: 6px;
+  background: none;
+  pointer-events: none;
 }
-:root[data-bilitoy-mobile] .top-bar .table-meta { order: 1; }
+:root[data-bilitoy-mobile] .top-bar .table-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-width: 0;
+  max-width: max(0px, calc((100% - var(--seat-card-width)) / 2));
+}
 :root[data-bilitoy-mobile] .top-bar .base-score-badge {
-  order: 1;
+  gap: 5px;
   margin-inline: 0;
+  max-width: 100%;
+  padding: 0;
   white-space: nowrap;
 }
-:root[data-bilitoy-mobile] .top-bar .round-info {
-  position: static;
-  order: 2;
+:root[data-bilitoy-mobile] .top-bar .signal-icon { flex: none; }
+:root[data-bilitoy-mobile] .top-bar :is(.signal-warn, .round-info) {
   min-width: 0;
-  margin: 0;
-  transform: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+:root[data-bilitoy-mobile] .top-bar .table-meta .round-info {
+  position: static;
+  order: 1;
+  max-width: 100%;
+  margin: 0;
+  padding: 2px 8px;
+  transform: none;
+}
 :root[data-bilitoy-mobile] .top-bar nav {
   position: relative;
-  order: -1;
   flex: none;
-  margin: 0;
+  pointer-events: auto;
 }
 :root[data-bilitoy-mobile] .top-bar :is(.theme-picker, .audio-picker) { position: static; }
 :root[data-bilitoy-mobile] .top-bar :is(.theme-menu, .audio-menu) {
-  right: auto;
-  left: 0;
   max-width: calc(100vw - var(--safe-left) - var(--safe-right) - 24px);
-  max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - var(--topbar-height) - var(--bilitoy-header-drop, 0px) - 12px);
+  max-height: calc(100dvh - var(--topbar-top) - var(--safe-bottom) - var(--topbar-height) - 12px);
   overflow-y: auto;
 }
 :root[data-bilitoy-mobile] .top-bar :is(.theme-menu, .audio-menu)::before { display: none; }
 
-/* Toy 的工具栏在左侧，亮牌时收起紧跟工具栏的局况卡，让出对家手牌。 */
+/* 亮牌时收起局况卡，让出对家手牌。 */
 :root[data-bilitoy-mobile] .game-app:has(.game-table-hud[data-reveal-hands="1"]) .top-bar .table-meta {
   display: none;
 }
@@ -4394,15 +4407,6 @@ button { font: inherit; }
   :root[data-bilitoy-mobile] .game-app {
     --safe-top: 0px;
   }
-  :root[data-bilitoy-mobile] .is-lobby .top-bar {
-    /* 与大厅居中的内容列共用边距，标题和工具按钮有同一条左基线。 */
-    --lobby-center-offset: max(0px, calc((100cqw - var(--lobby-padding-left) - var(--lobby-padding-right) - var(--lobby-max-width)) / 2));
-    padding-left: calc(var(--lobby-padding-left) - var(--safe-left) + var(--lobby-center-offset));
-  }
-  :root[data-bilitoy-mobile] .is-lobby .topbar-control::before,
-  :root[data-bilitoy-mobile] .is-lobby .topbar-control > svg {
-    translate: calc(0px - var(--topbar-control-inset, 3px)) 0;
-  }
   :root[data-bilitoy-mobile] .lobby-brand { text-align: left; }
   :root[data-bilitoy-mobile] .theme-showcase {
     max-width: 100%;
@@ -4412,14 +4416,6 @@ button { font: inherit; }
 }
 
 @media (max-width: 600px) and (orientation: portrait) {
-  :root[data-bilitoy-capsule] {
-    --bilitoy-header-right: 0px;
-    --bilitoy-header-drop: var(--bilitoy-capsule-height);
-  }
-  :root[data-bilitoy-capsule] .game-app.is-lobby .lobby {
-    padding-top: calc(var(--safe-top) + var(--topbar-height) + var(--bilitoy-header-drop) + 12px);
-  }
-  :root[data-bilitoy-capsule] .lobby-layout.room-focused {
-    height: calc(100cqh - var(--safe-top) - var(--safe-bottom) - var(--topbar-height) - var(--bilitoy-header-drop) - 26px);
-  }
+  /* 回放有独立的顶栏，沿用竖屏原生胶囊偏移。 */
+  :root[data-bilitoy-capsule] { --bilitoy-header-drop: var(--bilitoy-capsule-height); }
 }
