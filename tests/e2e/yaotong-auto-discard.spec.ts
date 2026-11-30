@@ -57,7 +57,7 @@ test.describe('手机 3D 牌桌', () => {
       element.dataset.observeDiscardRedraw = '1'
     })
     // 软件渲染时，仍让应用收到相隔 100ms 的两次原生触摸。
-    await page.clock.pauseAt(new Date())
+    await page.clock.pauseAt(new Date(Date.now() + 1_000))
     await page.clock.runFor(100)
     for (let tap = 0; tap < 2; tap++) {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints })

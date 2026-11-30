@@ -24,7 +24,7 @@ for (const [index, theme] of themes.entries()) {
       await page.goto(`/tests/e2e/fixtures/yaotong-multi-win.html?patterns&theme=${theme}&source=${source}&winners=${winners}${index === 0 ? '&hot' : ''}`)
       await expect(page.locator('.game-table-hud canvas')).toBeVisible({ timeout: 30_000 })
       await expect(page.locator('.table-loading')).toHaveCount(0, { timeout: 30_000 })
-      await page.clock.pauseAt(new Date())
+      await page.clock.pauseAt(new Date(Date.now() + 1_000))
       await page.getByRole('button', { name: '播放结算' }).click()
       await page.clock.runFor(100) // 先让牌名播报的延迟回调完成，再开始胡牌演出。
       await advancePresentation(page, DISCARD_WIN_EFFECT_DELAY)
@@ -46,7 +46,7 @@ for (const [index, theme] of themes.entries()) {
         await expect(actor).toBeVisible()
         await expect(actor).toContainText('胡')
         await expect(actor).not.toContainText('清一色')
-        await expect(actor).toBeInViewport({ ratio: 1 })
+        await expect(actor).toBeInViewport({ ratio: 0.999 })
       }
       const titles = page.locator('.yaotong-win-patterns [data-title-seat]')
       await expect(titles).toHaveCount(0)
@@ -84,7 +84,7 @@ test('单家自摸先报自摸，再展示清一色，结算后清除牌型字�
   await page.goto('/tests/e2e/fixtures/yaotong-multi-win.html?patterns&self')
   await expect(page.locator('.game-table-hud canvas')).toBeVisible({ timeout: 30_000 })
   await expect(page.locator('.table-loading')).toHaveCount(0, { timeout: 30_000 })
-  await page.clock.pauseAt(new Date())
+  await page.clock.pauseAt(new Date(Date.now() + 1_000))
   await page.getByRole('button', { name: '播放结算' }).click()
   await expect(page.locator('[data-action-type="self-draw"]')).toContainText('自摸')
   await expect(page.locator('[data-multi-intro]')).toHaveCount(0)

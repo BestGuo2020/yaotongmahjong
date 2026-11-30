@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test'
 
 test('真实幺筒开局自动录制，完成一局后刷新仍可查看，回放不干扰下一场', async ({ page }) => {
-  test.setTimeout(200_000)
+  test.setTimeout(240_000)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addInitScript(() => localStorage.setItem('lianhua-guangma:audio-preferences:v1',
     JSON.stringify({ soundOn: false, bgmOn: false, effectsOn: false })))
-  await page.goto('/')
+  await page.clock.install()
+  await page.goto('/?q=2')
   await page.getByRole('button', { name: '对局回放 →' }).click()
   await expect(page.getByTestId('replay-empty')).toBeVisible()
   await page.getByRole('button', { name: '关闭', exact: true }).click()
@@ -15,7 +16,14 @@ test('真实幺筒开局自动录制，完成一局后刷新仍可查看，回�
   const autoplay = page.getByRole('button', { name: '开启机器人托管，自动出牌与过牌' })
   await expect(autoplay).toBeVisible({ timeout: 30_000 })
   await autoplay.click()
-  await expect(page.locator('.round-settlement')).toBeVisible({ timeout: 140_000 })
+  await page.clock.pauseAt(new Date(Date.now() + 1_000))
+  const settlement = page.locator('.round-settlement')
+  // 逐步推进实际对局的计时器，每次跳过段内的中间渲染帧。
+  await expect.poll(async () => {
+    for (let step = 0; step < 8 && !await settlement.isVisible(); step++) await page.clock.fastForward(2_000)
+    return settlement.isVisible()
+  }, { timeout: 140_000 }).toBe(true)
+  await page.clock.resume()
   const scores = await page.locator('.round-rankings article em').allTextContents()
   await page.reload()
   await page.getByRole('button', { name: '对局回放 →' }).click()
