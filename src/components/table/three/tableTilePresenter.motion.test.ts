@@ -148,6 +148,25 @@ describe('shared normal tile animations survive state refreshes', () => {
     s.presenter.rebuild()
     expect(s.rendered.filter(tile => tile.face === 'p5' && tile.rotation.angleTo(base) < .00001)).toHaveLength(2)
   })
+  it('热炮一炮多响的演出与亮牌都保留三万明杠的横置来源牌', () => {
+    const s = setup()
+    s.props.neutralPengOrientation = true
+    s.props.players[2].melds = [{ type: 'gang', tile: 'm3', tiles: ['m3', 'm3', 'm3', 'm3'], from: 3 }]
+    s.props.players[2].hand = ['m1', 'm2', 'm4', 'm5', 'm6', 'p1', 'p2', 'p3', 's1', 's1']
+    const kong = () => s.rendered.filter(tile => tile.face === 'm3')
+    const towardSupplier = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI * 1.5, 0))
+    s.presenter.rebuild()
+    expect(kong()).toHaveLength(4)
+    expect(kong()[0].rotation.angleTo(towardSupplier)).toBeLessThan(.00001)
+    const before = kong()
+    s.props.winPresentation = { winnerIndex: 1, winnerIndices: [1, 3], tile: 's8', sourceIndex: -1,
+      robbedKong: false, discardWin: true, robbedKongPlayerIndex: -1, robbedKongMeldIndex: -1 }
+    s.presenter.rebuild()
+    expect(kong()).toEqual(before)
+    s.props.revealHands = true
+    s.presenter.rebuild()
+    expect(kong()).toEqual(before)
+  })
   it.each([1, 2, 3, 4])('对家亮牌与%d组副露在画面中保持水平，且横向不重叠', count => {
     const s = setup()
     s.props.revealHands = true

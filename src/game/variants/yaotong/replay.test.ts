@@ -134,7 +134,7 @@ it('包牌保留真实原因和账本，列表摘要不会误写荒庄', () => {
   stop()
 })
 
-it('热炮多响回放保留赢家记录，亮牌时各家只展示一次胡牌张并保留放炮方向', () => {
+it('热炮多响回放保留赢家记录，亮牌时各家只展示一次胡牌张', () => {
   const state = table()
   state.players[0] = player('147m 258p 369s 2468s 9s', { drawn: 26, afterKong: true })
   for (const seat of [1, 2]) state.players[seat] = player('234567m 234s 66p 78s', { declaration: 'ready' })
@@ -151,12 +151,10 @@ it('热炮多响回放保留赢家记录，亮牌时各家只展示一次胡牌�
   expect(round.final!.hands.slice(1, 3).map(hand => hand.length)).toEqual([14, 14])
   expect(end.table.players!.slice(1, 3).map(p => [p.hand.length, p.concealedTileCount])).toEqual([[13, 13], [13, 13]])
   expect(end.table.winPresentation).toMatchObject({ winnerIndices: [1, 2], tile: 's9' })
-  expect(end.table.machineHighlightSeat).toBe(0)
   expect(end.scores).toEqual(state.players.map((p) => p.score))
   expect(end.table.settlementIndicator?.seat).toBe(1)
   expect(end.table.settlementIndicator?.tile).toBe('p9')
   expect(frames[0].table.settlementIndicator).toBeNull()
-  expect(frames[0].table.machineHighlightSeat).toBeNull()
   expect(replayMatchSummary(recorded.rounds, match.players, 0)).toContain('一炮2响')
   stop()
 })

@@ -10,7 +10,7 @@ import { sortTilesWithJokers } from '../core/rules/tiles'
 import type { ReplayMatch, ReplayRound, ReplayStep } from './types'
 import type { WinPileBatch } from '../../components/table/three/bloodFlowWinPile'
 import type { Seat } from '../variants/lotus/bloodFlow/types'
-import { hotMultiWinSource, type SeatStatus } from '../variants/yaotong/presentation'
+import type { SeatStatus } from '../variants/yaotong/presentation'
 
 export interface ReplayFrame {
   /** 当前帧是否实际保存了四家手牌；不能把缺失的暗牌伪装成全知回放。 */
@@ -114,7 +114,6 @@ export function buildReplayFrames(
     const recordedHands = input.settled && round.final?.yaotongState ? round.final.hands : frameHands
     const omniscientAvailable = recordedHands.every((hand, seat) => hand.length >= concealedCounts[seat])
     const revealHands = Boolean(input.settled) || (options.revealAll && omniscientAvailable)
-    const hotSource = input.settled ? hotMultiWinSource(round.final?.yaotongState?.result) : null
     const step = input.step
     const actorSeat = step ? step.seat : null
     const actionEvent: TableActionEvent | null = step?.actionType
@@ -161,7 +160,6 @@ export function buildReplayFrames(
         players,
         localSeat: humanSeat,
         currentPlayer: currentPlayer < 0 ? -1 : localOf(currentPlayer),
-        machineHighlightSeat: hotSource == null ? null : localOf(hotSource),
         lastDiscard: lastDiscard && {
           tile: lastDiscard.tile,
           from: localOf(lastDiscard.from),

@@ -64,7 +64,6 @@ import {
   winPatternCue,
   settlementCue as makeSettlementCue,
   giftAwards,
-  hotMultiWinSource,
   reportKillTotals,
   sidewaysDiscard,
   yaotongRoundLabel,
@@ -173,7 +172,6 @@ export function useYaotongPort(
     sidewaysDiscards: local.state.value?.players.map(p => p.river.flatMap((d, index) => sidewaysDiscard(d) ? [index] : [])),
     kongWeather: kongWeather.value,
     multiWinIntro: multiWinIntro.value,
-    hotMultiWinSource: hotMultiWinSource(local.state.value?.result),
     winPatterns: winPatternCue(local.state.value?.result, winEffect.value),
     settlementIndicator:
       revealHands.value && local.state.value?.result?.indicator != null

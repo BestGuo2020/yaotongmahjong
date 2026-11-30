@@ -17,7 +17,6 @@ interface TableSceneOptions {
   props: {
     wallCount: number
     currentPlayer: number
-    machineHighlightSeat: number | null
     dealerIndex: number
   }
   playAreaOffsetZ: number
@@ -772,7 +771,7 @@ function updateMachineTexture() {
   ctx.lineWidth = 3
   ctx.strokeRect(47, 47, 418, 418)
 
-  const edge = props.machineHighlightSeat ?? Math.max(props.currentPlayer, 0)
+  const edge = Math.max(props.currentPlayer, 0)
   const edges = [
     [126, 470, 386, 470],
     [470, 126, 470, 386],

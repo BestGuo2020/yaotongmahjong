@@ -673,7 +673,6 @@ function onUserAvatarError() {
       :key="`${themeName}:${tableLoadAttempt}`"
       :theme-name="themeName"
       :players="players" :local-seat="user.seat" :current-player="currentPlayer" :last-discard="lastDiscard"
-      :machine-highlight-seat="yaotongView?.hotMultiWinSource ?? null"
       :wall="wall" :wall-head-drawn="wallHeadDrawn" :wall-count="wallCount"
       :wall-total="wallTotal" :laizi-only="rulesetId === 'yaotong'" :retain-discard-frame="rulesetId === 'yaotong'"
       :horses="result?.horses" :reveal-hands="tableRevealHands" :winner-index="winningPlayerIndex"

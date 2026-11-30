@@ -38,7 +38,7 @@ import { cuePhase } from '../game/variants/lotus/bloodFlow/presentation'
 const props = withDefaults(defineProps<TableProps>(), {
   retainDiscardFrame: false,
   sidewaysDiscards: () => [], neutralPengOrientation: false,
-  players: () => [], localSeat: 0, currentPlayer: -1, machineHighlightSeat: null, lastDiscard: null, wall: () => [], wallHeadDrawn: 0, wallCount: 0, horses: () => [],
+  players: () => [], localSeat: 0, currentPlayer: -1, lastDiscard: null, wall: () => [], wallHeadDrawn: 0, wallCount: 0, horses: () => [],
   revealHands: false, winnerIndex: -1, winEffect: null, winPresentation: null,
   jokerTiles: () => [],
   wildcardTiles: () => [],
@@ -740,7 +740,7 @@ watch(() => props.wallCount, () => {
   tableScene?.updateMachineTexture()
   invalidate()
 })
-watch(() => props.machineHighlightSeat ?? props.currentPlayer, () => {
+watch(() => props.currentPlayer, () => {
   tableScene?.updateMachineTexture()
   invalidate()
 })
