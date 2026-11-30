@@ -37,6 +37,10 @@ export interface ChickenCue {
 export const sidewaysDiscard = (discard: { firstChicken?: boolean; followChicken?: boolean }) =>
   Boolean(discard.firstChicken || discard.followChicken)
 
+export function hotMultiWinSource(result: Settlement | null | undefined) {
+  return result?.kind === 'win' && result.winKind === 'hot' && result.winners.length > 1 ? result.source : null
+}
+
 export interface YaotongTableView {
   manualHuControls?: boolean
   holding?: boolean
@@ -44,6 +48,7 @@ export interface YaotongTableView {
   sidewaysDiscards?: number[][]
   kongWeather?: KongWeatherCue[]
   multiWinIntro?: { id: number; sourceIndex: number } | null
+  hotMultiWinSource?: number | null
   winPatterns?: YaotongWinPatternCue | null
   settlementIndicator?: { id: number; seat: number; tile: TileType } | null
   seats: SeatStatus[]

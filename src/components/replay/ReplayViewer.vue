@@ -74,8 +74,10 @@ function onAvatarError() {
 /** 全知视角下本家手牌可能含胡牌张：结算帧高亮它。 */
 const winTileIndex = computed(() => {
   const current = frame.value
-  if (!current?.settled || current.winnerIndex !== 0) return -1
-  const tile = current.table.winPresentation?.tile
+  if (!current?.settled) return -1
+  const presentation = current.table.winPresentation
+  if (!(presentation?.winnerIndices ?? [current.winnerIndex]).includes(0)) return -1
+  const tile = presentation?.tile
   return tile ? current.hand.lastIndexOf(tile) : -1
 })
 

@@ -28,9 +28,16 @@ describe('幺筒复用原版GamePort与3D表现', () => {
         const winners = Array.from({ length: count }, (_, seat) => seat)
         for (const seat of winners) state.players[seat] = player('234567m 234s 66p 78s', { declaration: 'ready' })
         port.local.state.value = state
+        const handsBeforeWin = winners.map(seat => [...port.players[seat].hand])
         port.local.dispatch({ type: 'discard', index: 13 }, 3)
         for (const seat of winners) port.local.dispatch({ type: 'respond', action: 'hu' }, seat)
         expect(state.result?.winners).toEqual(winners)
+        for (const [index, seat] of winners.entries()) {
+          expect(state.players[seat].hand).toHaveLength(14)
+          expect(port.players[seat]).toMatchObject({
+            hand: handsBeforeWin[index], concealedTileCount: 13, drawnTileIndex: -1,
+          })
+        }
         expect(port.tableView.value.multiWinIntro).toBeNull()
         expect(port.tableActionEvent.value).toBeNull()
         await vi.advanceTimersByTimeAsync(80)
@@ -138,26 +145,43 @@ describe('幺筒复用原版GamePort与3D表现', () => {
       expect(port.players[0].score).toBe(state.result!.deltas[0])
     } finally { scope.stop() }
   })
-  it('热炮烧鸡绑定放炮人，亮牌前不出现；离桌清除特效与旧回调', async () => {
+  it('热炮多响时牌机保持指向开杠者，亮牌后标记烧鸡；离桌清除提示与旧回调', async () => {
     vi.useFakeTimers()
     const scope = effectScope()
     try {
       const port = scope.run(() => useYaotongPort())!
       const state = table()
-      state.current = 1
-      state.players[1] = player('147m 258p 369s 2468s 6p', { afterKong: true, drawn: 14 })
+      state.current = 2
+      state.players[2] = player('147m 258p 369s 2s 6p', { afterKong: true, drawn: 14,
+        melds: [meld(18, { kind: 'open', from: 3 })] })
       state.players[0] = player('234m 456789s 6p 45p 1p')
+      state.players[3] = player('234567m 456789s 6p')
+      const wallCount = state.wall.length
+      const botDraws = state.players[3].draws
       port.local.state.value = state
-      port.local.dispatch({ type: 'discard', index: 13 }, 1)
+      port.local.dispatch({ type: 'discard', index: 10 }, 2)
       port.userHu()
-      await vi.advanceTimersByTimeAsync(5179)
+      port.local.dispatch({ type: 'respond', action: 'hu' }, 3)
+      expect(state.result).toMatchObject({ winKind: 'hot', winners: [0, 3], source: 2, indicator: 17 })
+      expect(state.players[3].draws).toBe(botDraws)
+      expect(port.wallCount.value).toBe(wallCount)
+      expect(port.tableView.value.hotMultiWinSource).toBe(2)
+      expect(port.players[2].melds[0]).toMatchObject({ type: 'gang', from: 3 })
+      await vi.advanceTimersByTimeAsync(580)
+      expect(port.tableView.value.multiWinIntro).toMatchObject({ sourceIndex: 2 })
+      expect(port.tableView.value.hotMultiWinSource).toBe(2)
+      await vi.advanceTimersByTimeAsync(6099)
       expect(port.tableView.value.settlementCue).toBeNull()
       await vi.advanceTimersByTimeAsync(1)
-      expect(port.tableView.value.settlementCue).toMatchObject({ burned: [1], payments: [], gifts: [] })
-      expect(port.tableView.value.seats[1].burned).toBe(true)
+      expect(port.wallCount.value).toBe(wallCount - 1)
+      expect(port.players[3]).toMatchObject({ concealedTileCount: 13, drawnTileIndex: -1 })
+      expect(port.tableView.value.hotMultiWinSource).toBe(2)
+      expect(port.tableView.value.settlementCue).toMatchObject({ burned: [2], payments: [], gifts: [] })
+      expect(port.tableView.value.seats[2].burned).toBe(true)
       expect(port.tableView.value.seats[0].burned).toBe(false)
       port.returnToLobby()
       await vi.runAllTimersAsync()
+      expect(port.tableView.value.hotMultiWinSource).toBeNull()
       expect(port.tableView.value.settlementCue).toBeNull()
       expect(port.result.value).toBeNull()
     } finally { scope.stop() }

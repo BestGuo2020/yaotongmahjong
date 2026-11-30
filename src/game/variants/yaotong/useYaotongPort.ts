@@ -64,6 +64,7 @@ import {
   winPatternCue,
   settlementCue as makeSettlementCue,
   giftAwards,
+  hotMultiWinSource,
   reportKillTotals,
   sidewaysDiscard,
   yaotongRoundLabel,
@@ -172,6 +173,7 @@ export function useYaotongPort(
     sidewaysDiscards: local.state.value?.players.map(p => p.river.flatMap((d, index) => sidewaysDiscard(d) ? [index] : [])),
     kongWeather: kongWeather.value,
     multiWinIntro: multiWinIntro.value,
+    hotMultiWinSource: hotMultiWinSource(local.state.value?.result),
     winPatterns: winPatternCue(local.state.value?.result, winEffect.value),
     settlementIndicator:
       revealHands.value && local.state.value?.result?.indicator != null
@@ -256,8 +258,10 @@ export function useYaotongPort(
         const state = local.state.value!,
           outcome = state.result
         const claimWin = outcome?.kind === 'win' && outcome.winKind !== 'self'
+        const claimedWinningTile = claimWin && outcome.winners.includes(seat)
         let hand = openingActive.value ? p.hand.slice(0, dealCounts.value[seat]) : p.hand
-        if (claimWin && outcome.winners[0] === seat) hand = hand.slice(0, -1)
+        // Settlement appends the claimed tile for scoring. Every winner shows it in the separate win slot.
+        if (claimedWinningTile) hand = hand.slice(0, -1)
         const pendingKong =
           state.pending?.kind === 'rob' &&
           state.pending.from === seat &&
@@ -267,20 +271,23 @@ export function useYaotongPort(
           hand = [...hand]
           hand.splice(hand.indexOf(state.pending!.tile), 1)
         }
+        const separateTile = pendingKong || claimedWinningTile
+        const concealedTileCount = openingActive.value ? dealCounts.value[seat]
+          : p.concealedTileCount == null ? hand.length
+            : Math.max(0, p.concealedTileCount - (separateTile ? 1 : 0))
         return {
           name: p.name,
           avatar: p.avatar || defaultAvatarForSeat(seat),
           seat,
-          concealedTileCount: openingActive.value ? dealCounts.value[seat]
-            : p.concealedTileCount == null ? hand.length : p.concealedTileCount - (pendingKong ? 1 : 0),
+          concealedTileCount,
           // Engine settlement is atomic. Display transfers only when the shared reveal stage finishes.
           score: p.score - (outcome && !scoresReleased.value ? outcome.deltas[seat] : 0),
           redCount: 0,
           playerKind: p.playerKind ?? (seat === 0 ? 'human' : 'bot'),
           characterId: p.characterId ?? (seat === 0 ? options.getCharacterId?.() : undefined),
           hand: hand.map(toSharedTile),
-          drawnTileIndex: openingActive.value || pendingKong ? -1 : p.drawn !== null ? hand.length - 1
-            : local.remote && (p.concealedTileCount ?? 0) > 13 - p.melds.length * 3 ? p.concealedTileCount! - 1 : -1,
+          drawnTileIndex: openingActive.value || separateTile ? -1 : p.drawn !== null ? hand.length - 1
+            : local.remote && (p.concealedTileCount ?? 0) > 13 - p.melds.length * 3 ? concealedTileCount - 1 : -1,
           discards: [
             ...p.river.map((d) => toSharedTile(d.tile)),
             ...(claimWin && outcome.source === seat && outcome.winKind !== 'rob' && !winningDiscardMoved.value

@@ -10,7 +10,7 @@ import { sortTilesWithJokers } from '../core/rules/tiles'
 import type { ReplayMatch, ReplayRound, ReplayStep } from './types'
 import type { WinPileBatch } from '../../components/table/three/bloodFlowWinPile'
 import type { Seat } from '../variants/lotus/bloodFlow/types'
-import type { SeatStatus } from '../variants/yaotong/presentation'
+import { hotMultiWinSource, type SeatStatus } from '../variants/yaotong/presentation'
 
 export interface ReplayFrame {
   /** 当前帧是否实际保存了四家手牌；不能把缺失的暗牌伪装成全知回放。 */
@@ -111,8 +111,10 @@ export function buildReplayFrames(
     const frameDiscards = input.finalDiscards ?? discards
     const frameDrawn = input.finalDrawn ?? drawn
     const frameScores = input.finalScores ?? scores
-    const omniscientAvailable = frameHands.every((hand, seat) => hand.length >= concealedCounts[seat])
+    const recordedHands = input.settled && round.final?.yaotongState ? round.final.hands : frameHands
+    const omniscientAvailable = recordedHands.every((hand, seat) => hand.length >= concealedCounts[seat])
     const revealHands = Boolean(input.settled) || (options.revealAll && omniscientAvailable)
+    const hotSource = input.settled ? hotMultiWinSource(round.final?.yaotongState?.result) : null
     const step = input.step
     const actorSeat = step ? step.seat : null
     const actionEvent: TableActionEvent | null = step?.actionType
@@ -159,6 +161,7 @@ export function buildReplayFrames(
         players,
         localSeat: humanSeat,
         currentPlayer: currentPlayer < 0 ? -1 : localOf(currentPlayer),
+        machineHighlightSeat: hotSource == null ? null : localOf(hotSource),
         lastDiscard: lastDiscard && {
           tile: lastDiscard.tile,
           from: localOf(lastDiscard.from),
@@ -269,6 +272,15 @@ export function buildReplayFrames(
   if (final) {
     const winnerSeat = final.draw || final.winSeat == null ? -1 : final.winSeat
     const finalHands = final.hands.map((hand) => [...hand])
+    const outcome = final.yaotongState?.result
+    const yaotongWinners = outcome?.kind === 'win' ? outcome.winners : []
+    if (outcome && outcome.winKind !== 'self') {
+      for (const seat of yaotongWinners) {
+        const hand = finalHands[seat]
+        // The replay's own hand rack highlights the full hand. Opponents use the 3D win slot.
+        if (seat !== humanSeat && hand.at(-1) === final.winTile) hand.pop()
+      }
+    }
     if (winnerSeat >= 0 && !final.yaotongState) finalHands[winnerSeat] = completeWinningHand(round, winnerSeat, final.winTile)
     push({
       index: round.steps.length + 1,
@@ -286,6 +298,7 @@ export function buildReplayFrames(
       winPresentation: winnerSeat >= 0 && final.winTile
         ? {
           winnerIndex: localOf(winnerSeat),
+          ...(yaotongWinners.length > 1 ? { winnerIndices: yaotongWinners.map(localOf) } : {}),
           tile: final.winTile,
           sourceIndex: Math.max(0, finalHands[winnerSeat].lastIndexOf(final.winTile)),
           robbedKong: final.winType === 'robbed-kong',
