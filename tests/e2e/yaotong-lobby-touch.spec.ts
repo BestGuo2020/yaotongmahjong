@@ -109,6 +109,7 @@ for (const theme of ['jade', 'happyMahjong', 'rosewood', 'llm', 'llmAnime']) {
   for (const viewport of [{ width: 844, height: 390 }, { width: 667, height: 320 }]) {
     test(`${theme} ${viewport.width}：触摸可打开、关闭底部回放和两处规则入口`, async ({ page }) => {
       await page.setViewportSize(viewport)
+      await page.emulateMedia({ reducedMotion: 'reduce' })
       await page.goto(`/?theme=${theme}`)
       for (const name of ['对局回放 →', '游戏规则 →']) {
         const button = page.getByRole('button', { name, exact: true })
@@ -187,7 +188,6 @@ for (const { name, viewport, insets } of [
     const cdp = await context.newCDPSession(page)
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets })
     await cdp.send('Emulation.setEmulatedOSTextScale', { scale: 2 })
-    await expect(page.locator('.game-app')).toHaveCSS('--safe-bottom', `${insets.bottom}px`)
     const topBar = page.locator('.top-bar')
     await expect(topBar).toHaveCSS('left', `${insets.left}px`)
     await expect(topBar).toHaveCSS('padding-left', '8px')

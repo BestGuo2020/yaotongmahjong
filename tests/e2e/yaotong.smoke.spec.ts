@@ -109,7 +109,7 @@ test('大厅提供幺筒，登录后联机入口进入房间面板', async ({ pa
   await page.getByRole('button', { name: '确定', exact: true }).click()
   await expect(page.locator('.start-button')).toContainText('开始全庄场')
   await page.getByRole('button', { name: /游戏规则/ }).click()
-  await expect(page.locator('.rules-panel h2')).toHaveText('幺筒麻将 · v1.7')
+  await expect(page.locator('.rules-panel').getByRole('heading', { name: '规则速览', exact: true })).toBeVisible()
   await expect(page.locator('.rules-panel')).toContainText('108张')
   expect(errors).toEqual([])
 })
@@ -162,16 +162,21 @@ test('慢网下等牌面、音效和报听 BGM 就绪才开始发牌', async ({ 
   try {
     await page.goto('/?quality=low', { waitUntil: 'domcontentloaded' })
     await expect.poll(() => release.size).toBe(slowFiles.length)
-    await page.locator('.start-button').click()
+    const start = page.locator('.start-button')
+    await expect(page.getByRole('progressbar', { name: '游戏资源加载进度' })).toBeVisible()
+    await expect(start).toHaveCount(0)
     const table = page.locator('.game-table-hud')
-    await expect(table.locator('.table-loading')).toBeVisible()
-    await expect(table).toHaveAttribute('data-wall-count', '108')
-    release.get('/tiles/5m.png')!()
-    await expect(table.locator('canvas')).toBeVisible()
-    release.get('/audio/sounds/peng.ogg')!()
-    await expect(table).toHaveAttribute('data-opening-stage', '')
-    await expect(table.locator('.table-loading')).toBeVisible()
+    await expect(table).toHaveCount(0)
+    for (const path of slowFiles.slice(0, -1)) {
+      const loaded = page.waitForResponse(response => new URL(response.url()).pathname === path && response.ok())
+      release.get(path)!()
+      await loaded
+      await expect(start).toHaveCount(0)
+    }
     release.get('/audio/bgm/ting_bgm.ogg')!()
+    await expect(start).toBeVisible({ timeout: 30_000 })
+    await start.click()
+    await expect(table.locator('canvas')).toBeVisible()
     await expect(table.locator('.table-loading')).toHaveCount(0, { timeout: 30_000 })
     await expect(table).not.toHaveAttribute('data-wall-count', '108', { timeout: 15_000 })
   } finally {

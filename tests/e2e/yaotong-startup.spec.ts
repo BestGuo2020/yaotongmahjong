@@ -28,7 +28,7 @@ test('资源失败时保留启动页，重试成功后才开放大厅', async ({
 })
 
 test('进入大厅后开局复用加载完成的牌面、桌布和特效素材', async ({ page }) => {
-  const matchAsset = /\/(tiles|themes|avatars|effects|audio|images\/emotes)\/|\/img\/(llm|tips)/
+  const matchAsset = /\/(tiles|themes|avatars|effects|weather-meshes|audio|images\/emotes)\/|\/img\/(llm|tips)/
   const requested: string[] = []
   await page.route(matchAsset, route => {
     requested.push(new URL(route.request().url()).pathname)
@@ -40,7 +40,7 @@ test('进入大厅后开局复用加载完成的牌面、桌布和特效素材',
   expect(requested).toEqual(expect.arrayContaining([
     '/themes/llm-anime/v1/table-felt.png',
     '/themes/llm-anime/v1/tile-back.png',
-    '/effects/yaotong-weather/mesh_wind.obj',
+    '/src/components/table/three/weather-meshes/mesh_wind.obj',
     '/images/emotes/egg-impact.png',
   ]))
 

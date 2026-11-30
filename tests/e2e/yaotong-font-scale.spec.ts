@@ -123,7 +123,7 @@ for (const { name, viewport, insets, theme } of [
       const box = (await action.boundingBox())!
       expect(box.x).toBeGreaterThanOrEqual(insets.left)
       expect(box.x + box.width).toBeLessThanOrEqual(viewport.width - insets.right)
-      expect(box.width).toBe(48)
+      expect(box.width).toBe(await action.getAttribute('aria-label') === '报听' ? 72 : 48)
       expect(box.height).toBe(48)
       await noClipping(action)
     }
@@ -140,7 +140,7 @@ for (const { name, viewport, insets, theme } of [
     const armed = row.getByRole('button', { name: '取消报听', exact: true })
     await expect(armed).toHaveAttribute('aria-pressed', 'true')
     const box = (await armed.boundingBox())!
-    expect(box.width).toBe(48)
+    expect(box.width).toBe(72)
     expect(box.height).toBe(48)
 
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { ...insets, bottom: 0 } })

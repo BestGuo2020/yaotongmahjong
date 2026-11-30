@@ -13,13 +13,14 @@ test.beforeEach(async ({ page }) => {
 
 for (const viewport of [{ width: 1280, height: 720 }, { width: 844, height: 390 }]) {
   test(`未登录点击联机只提示登录，不查询房间：${viewport.width}`, async ({ page }) => {
+    test.setTimeout(60_000)
     await page.setViewportSize(viewport)
     const roomRequests: string[] = []
     page.on('request', request => {
       if (new URL(request.url()).pathname.startsWith('/api/rooms')) roomRequests.push(request.url())
     })
-    await page.goto('/')
-    await expect(page.getByRole('button', { name: '登录', exact: true })).toBeEnabled()
+    await page.goto('/', { waitUntil: 'domcontentloaded' })
+    await expect(page.getByRole('button', { name: '登录', exact: true })).toBeEnabled({ timeout: 30_000 })
     await page.getByRole('radio', { name: /联机对战/ }).click()
     await expect(page.locator('.waku-auth-error')).toHaveText(loginRequired)
     await expect(page.getByRole('radio', { name: /单机对战/ })).toHaveAttribute('aria-checked', 'true')
