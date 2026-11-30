@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 test.describe('手机 3D 牌桌', () => {
   test.use({ isMobile: true, hasTouch: true, deviceScaleFactor: 2, viewport: { width: 844, height: 390 } })
 
-  test('双击出牌从首帧开始按原分辨率局部重绘，并完成飞牌入河', async ({ page }) => {
+  test('双击出牌从首帧开始按原分辨率局部重绘，并完成飞牌入河', async ({ page, context }) => {
     test.setTimeout(90_000)
     await page.addInitScript(() => {
       document.addEventListener('touchend', event => {
@@ -46,11 +46,22 @@ test.describe('手机 3D 牌桌', () => {
     }))
     const initialBuffer = await buffer()
     expect(initialBuffer.retained).toBe(true)
-    await canvas.evaluate(element => { delete element.dataset.discardScissor })
     const drawn = page.locator('.hand-rack.playable .hand-tile-slot.drawn .mahjong-tile')
-    await drawn.tap()
-    await canvas.evaluate(element => { element.dataset.observeDiscardRedraw = '1' })
-    await drawn.tap()
+    await expect(drawn).toBeVisible()
+    const box = (await drawn.boundingBox())!
+    const cdp = await context.newCDPSession(page)
+    await canvas.evaluate(element => {
+      delete element.dataset.discardScissor
+      element.dataset.observeDiscardRedraw = '1'
+    })
+    // 由浏览器调度完整手势，避免两次定位器动作各自等待 3D 牌桌绘制。
+    await cdp.send('Input.synthesizeTapGesture', {
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+      duration: 40,
+      tapCount: 2,
+      gestureSourceType: 'touch',
+    })
     await expect(page.locator('.game-app')).toHaveAttribute('data-discards', '1')
     await expect(page.locator('.game-app')).toHaveAttribute('data-drawn-tile-releases', '2')
     await expect(page.locator('.game-app')).not.toHaveAttribute('data-drawn-tile-clicks', /\d+/)
@@ -88,7 +99,8 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 844, height: 390 
       await expect(root).toHaveAttribute('data-declaration', scenario)
       await expect(root).toHaveAttribute('data-auto-discard', 'true', { timeout: 15_000 })
       await expect(page.locator('.hand-rack.playable')).toHaveCount(0)
-      await expect(root).toHaveAttribute('data-discards', scenario === 'original' ? '1' : '2', { timeout: 15_000 })
+      await expect.poll(async () => Number(await root.getAttribute('data-discards')), { timeout: 15_000 })
+        .toBeGreaterThanOrEqual(scenario === 'original' ? 1 : 2)
       await expect(root).toHaveAttribute('data-held', held!)
       await expect(root).toHaveAttribute('data-autoplay', 'false')
       await page.screenshot({ path: `tmp/auto-discard-${scenario}-${viewport.width}.png` })

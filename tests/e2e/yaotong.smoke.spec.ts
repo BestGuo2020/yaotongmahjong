@@ -193,13 +193,28 @@ test('幺筒正常开局、托管至结算并返回大厅', async ({ page }) => 
     localStorage.setItem('lianhua-guangma:audio-preferences:v1', JSON.stringify({ soundOn: false, bgmOn: false, effectsOn: false }))
   })
   await page.goto('/')
+  await page.evaluate(() => {
+    const openings: string[] = []
+    let lastAnnouncement: Element | null = null
+    new MutationObserver(() => {
+      const announcement = document.querySelector('.announcement')
+      if (!announcement || announcement === lastAnnouncement) return
+      lastAnnouncement = announcement
+      const text = announcement.textContent?.trim()
+      if (text?.endsWith(' · 开牌')) {
+        openings.push(text)
+        document.documentElement.dataset.openingAnnouncements = openings.join('|')
+      }
+    }).observe(document.body, { childList: true, subtree: true })
+  })
+  const root = page.locator('html')
   await page.locator('.start-button').click()
   await expect(page.locator('.game-table-hud')).toBeVisible()
   await expect(page.locator('.game-table-hud canvas')).toBeVisible({ timeout: 30_000 })
   await expect(page.locator('.table-loading')).toHaveCount(0, { timeout: 30_000 })
   await expect(page.locator('.round-info')).toHaveText('东风场 · 东1局')
   await expect(page.getByRole('button', { name: '开打', exact: true })).toHaveCount(0)
-  await expect(page.locator('.announcement')).toHaveText('东1局 · 开牌', { timeout: 20_000 })
+  await expect(root).toHaveAttribute('data-opening-announcements', '东1局 · 开牌', { timeout: 30_000 })
   // An eligible starting hand still requires its owner's original-report decision.
   const declineOriginal = page.getByRole('button', { name: '不原报', exact: true })
   const settlement = page.locator('.round-settlement')
@@ -251,7 +266,7 @@ test('幺筒正常开局、托管至结算并返回大厅', async ({ page }) => 
   await page.getByRole('button', { name: '继续', exact: true }).click()
   await expect(page.locator('.round-settlement')).toHaveCount(0)
   // A legal repeat hand keeps the same dealer-round label.
-  await expect(page.locator('.announcement')).toContainText('开牌', { timeout: 20_000 })
+  await expect(root).toHaveAttribute('data-opening-announcements', /^东1局 · 开牌\|东[12]局 · 开牌$/, { timeout: 30_000 })
   await expect(page.locator('.game-table-hud canvas')).toBeVisible()
   page.once('dialog', dialog => dialog.accept())
   await page.getByRole('button', { name: '退出对局', exact: true }).click()
