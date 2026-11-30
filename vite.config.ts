@@ -6,16 +6,19 @@ declare const process: { env: Record<string, string | undefined> }
 
 // 本地 e2e 冒烟可用 VITE_API_TARGET 指向其他后端端口（默认 8000 开发实例）。
 const apiTarget = process.env.VITE_API_TARGET ?? 'http://127.0.0.1:8000'
+const googleTag = /<!-- Google tag \(gtag\.js\) -->[\s\S]*?<!-- End Google tag -->/
 
-export default defineConfig(({ mode }) => ({
-  plugins: [vue(), ...(mode === 'bilitoy' ? [{
-    name: 'bilitoy-html',
+export default defineConfig(({ command, mode }) => ({
+  plugins: [vue(), {
+    name: 'platform-html',
     transformIndexHtml(html: string) {
-      return html.replace(/<!-- Google tag \(gtag\.js\) -->[\s\S]*?<!-- End Google tag -->/,
-        '<script defer src="https://s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js"></script>')
-        .replace(/\s*<link rel="manifest"[^>]*>/, '')
+      if (mode === 'bilitoy') {
+        return html.replace(googleTag, '<script defer src="https://s1.hdslb.com/bfs/seed/toy/app/sdk/toy-sdk.js"></script>')
+          .replace(/\s*<link rel="manifest"[^>]*>/, '')
+      }
+      return command === 'serve' ? html.replace(googleTag, '') : html
     },
-  }] : [])],
+  }],
   ...(mode === 'bilitoy' ? { build: { outDir: 'dist-bilitoy', emptyOutDir: true } } : {}),
   css: {
     postcss: {

@@ -4373,7 +4373,7 @@ button { font: inherit; }
   padding: calc(var(--safe-top) + var(--bilitoy-capsule-height, 56px))
     max(8px, var(--safe-right)) max(8px, var(--safe-bottom)) max(8px, var(--safe-left));
 }
-@media (orientation: landscape) and (min-width: 620px) {
+@container game (orientation: landscape) and (min-width: 620px) {
   /* 横向移开选项卡，保留完整的结算内容高度。 */
   :root[data-bilitoy-mobile] .game-app .round-settlement {
     padding-top: max(4px, var(--safe-top));
@@ -4412,9 +4412,4 @@ button { font: inherit; }
     margin-left: 0;
     padding-inline: 0;
   }
-}
-
-@media (max-width: 600px) and (orientation: portrait) {
-  /* 回放有独立的顶栏，沿用竖屏原生胶囊偏移。 */
-  :root[data-bilitoy-capsule] { --bilitoy-header-drop: var(--bilitoy-capsule-height); }
 }

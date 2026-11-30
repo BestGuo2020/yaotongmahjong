@@ -391,6 +391,9 @@ onBeforeUnmount(() => { window.removeEventListener('keydown', onKeydown); compac
 }
 @media (max-width: 600px) {
   .replay-viewer { --replay-header-height: calc(64px + var(--replay-header-inset)); --replay-controls-height: calc(112px + var(--safe-bottom)); --replay-hand-height: 96px; }
+  @media (orientation: portrait) {
+    :root[data-bilitoy-capsule] .replay-viewer { --bilitoy-header-drop: var(--bilitoy-capsule-height); }
+  }
   .replay-title-rank, .replay-title-suffix { display: none; }
   .replay-view-mode { gap: 4px; }
   .replay-view-toggle { padding-inline: 8px; font-size: 11px; }
