@@ -56,6 +56,7 @@ for (const theme of TABLE_THEME_NAMES) {
 for (const theme of ['happyMahjong', 'llmAnime']) {
   for (const mobile of [false, true]) {
     test(`${theme} ${mobile ? '手机横屏' : '桌面'}：分别显示杠、暗杠和补杠，存杠显示暗杠`, async ({ page }) => {
+      test.setTimeout(90_000)
       await page.setViewportSize(mobile ? { width: 844, height: 390 } : { width: 1280, height: 720 })
       await page.goto(`/tests/e2e/fixtures/yaotong-kong.html?theme=${theme}`)
       await expect(page.getByRole('button', { name: '暗杠', exact: true })).toBeEnabled({ timeout: 30000 })
@@ -76,6 +77,7 @@ for (const theme of ['happyMahjong', 'llmAnime']) {
 }
 
 test('成功开杠才出现对应天气，切换玩家与清除正确', async ({ page }) => {
+  test.setTimeout(90_000)
   await page.goto('/tests/e2e/fixtures/yaotong-kong.html')
   const canvas = page.locator('canvas.mahjong-scene')
   await expect(page.getByRole('button', { name: '明杠', exact: true })).toBeEnabled({ timeout: 30000 })

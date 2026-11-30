@@ -5,6 +5,7 @@ test.describe('手机 3D 牌桌', () => {
 
   test('双击出牌从首帧开始按原分辨率局部重绘，并完成飞牌入河', async ({ page, context }) => {
     test.setTimeout(90_000)
+    await page.clock.install()
     await page.addInitScript(() => {
       document.addEventListener('touchend', event => {
         if (!(event.target instanceof Element) || !event.target.closest('.hand-tile-slot.drawn')) return
@@ -49,19 +50,21 @@ test.describe('手机 3D 牌桌', () => {
     const drawn = page.locator('.hand-rack.playable .hand-tile-slot.drawn .mahjong-tile')
     await expect(drawn).toBeVisible()
     const box = (await drawn.boundingBox())!
+    const touchPoints = [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }]
     const cdp = await context.newCDPSession(page)
     await canvas.evaluate(element => {
       delete element.dataset.discardScissor
       element.dataset.observeDiscardRedraw = '1'
     })
-    // 由浏览器调度完整手势，避免两次定位器动作各自等待 3D 牌桌绘制。
-    await cdp.send('Input.synthesizeTapGesture', {
-      x: box.x + box.width / 2,
-      y: box.y + box.height / 2,
-      duration: 40,
-      tapCount: 2,
-      gestureSourceType: 'touch',
-    })
+    // 软件渲染时，仍让应用收到相隔 100ms 的两次原生触摸。
+    await page.clock.pauseAt(new Date())
+    await page.clock.runFor(100)
+    for (let tap = 0; tap < 2; tap++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints })
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await page.clock.runFor(100)
+    }
+    await page.clock.resume()
     await expect(page.locator('.game-app')).toHaveAttribute('data-discards', '1')
     await expect(page.locator('.game-app')).toHaveAttribute('data-drawn-tile-releases', '2')
     await expect(page.locator('.game-app')).not.toHaveAttribute('data-drawn-tile-clicks', /\d+/)
